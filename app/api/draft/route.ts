@@ -13,7 +13,7 @@ export async function POST(req: Request) {
     note.length > 3000 ||
     !Array.isArray(subjects) ||
     subjects.length > 10 ||
-    subjects.some((t) => typeof t !== "string" || t.length > 160) ||
+    subjects.some((t) => typeof t !== "string" || t.length > 600) ||
     secret(JSON.stringify({ note, subjects }))
   )
     return error("Check the note and remove sensitive content.");

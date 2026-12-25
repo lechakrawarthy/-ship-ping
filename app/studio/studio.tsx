@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import Recorder from "./recorder";
+import { context, type Evidence } from "../../lib/evidence";
 import { Change, format, secret, checkTags } from "../../lib/ping";
 const sample =
   "I picked Post More Online even though I avoid social feeds. Today I wrote down the idea for [ship]ping. My first test will be a voice note in Tanglish and a GitHub commit. Can the draft keep the technical details and still sound like me?";
@@ -29,6 +30,27 @@ export default function Studio({
   const [repo, changeRepo] = useState(demo ? "lechakrawarthy/-ship-ping" : "");
   const [changes, list] = useState<Change[]>(demo ? [first] : []);
   const [chosen, choose] = useState<Change[]>(demo ? [first] : []);
+  const [details, inspect] = useState<
+    Record<string, { files: Evidence; count: number }>
+  >({});
+  const [include, attach] = useState<string[]>([]);
+  async function analyze(sha: string) {
+    set("Inspecting");
+    notify("Reading changed files…");
+    try {
+      const res = await fetch(
+        "/api/changes?" + new URLSearchParams({ repo, sha }),
+      );
+      const data = await res.json();
+      if (!res.ok) throw Error(data.error);
+      inspect((old) => ({ ...old, [sha]: data }));
+      notify("");
+    } catch {
+      notify("Could not load file details. Continue with the commit title.");
+    } finally {
+      set("");
+    }
+  }
   const [event, toggle] = useState(true);
   const [draft, edit] = useState(demo ? format(sample, [first], true) : "");
   const [busy, set] = useState("");
@@ -102,7 +124,15 @@ export default function Studio({
         const r = await fetch("/api/draft", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ note, subjects: chosen.map((c) => c.title) }),
+          body: JSON.stringify({
+            note,
+            subjects: chosen.map((c) =>
+              context(
+                c.title,
+                include.includes(c.sha) ? details[c.sha]?.files : undefined,
+              ),
+            ),
+          }),
         });
         const data = await r.json();
         if (!r.ok) throw Error(data.error);
@@ -184,6 +214,8 @@ export default function Studio({
                 value={repo}
                 onChange={(e) => {
                   changeRepo(e.target.value);
+                  inspect({});
+                  attach([]);
                   list([]);
                   choose([]);
                   notify("");
@@ -217,6 +249,44 @@ export default function Studio({
                 </div>
               ))}
             </div>
+            {chosen
+              .filter((c) => c.sha.length === 40)
+              .map((c) => (
+                <div className="evidence" key={c.sha}>
+                  {details[c.sha] ? (
+                    <details open>
+                      <summary>
+                        {c.sha.slice(0, 7)} · {details[c.sha].files.length} of{" "}
+                        {details[c.sha].count} files
+                      </summary>
+                      {details[c.sha].files.map((f, i) => (
+                        <p key={i}>
+                          {f.status} {f.path} +{f.added} −{f.removed}{" "}
+                          {f.symbols.join(", ")}
+                        </p>
+                      ))}
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={include.includes(c.sha)}
+                          onChange={(e) =>
+                            attach(
+                              e.target.checked
+                                ? [...include, c.sha]
+                                : include.filter((id) => id !== c.sha),
+                            )
+                          }
+                        />
+                        Include file and symbol names in AI context
+                      </label>
+                    </details>
+                  ) : (
+                    <button onClick={() => analyze(c.sha)}>
+                      Inspect changes · {c.sha.slice(0, 7)}
+                    </button>
+                  )}
+                </div>
+              ))}
             <label>
               <input
                 type="checkbox"
