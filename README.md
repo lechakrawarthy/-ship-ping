@@ -6,7 +6,9 @@ I don't have an X account. I don't like posting on LinkedIn. I picked **Post Mor
 
 The idea behind **[ship]ping** is simple. Tell a teammate what finally worked, in whatever mix of languages comes naturally. Pick the commits that go with the story. Get an editable post that sounds like you, with a way to check what it says before you share it.
 
-**Day 1 · December 25, 2026 · Planning stage.** This repository contains the product design. There's no runnable app yet. The first [DEV Community](https://dev.to/) build log was published manually and submitted to the hackathon wall. Review is pending.
+**Day 1 · December 25, 2026 · Local prototype.** The landing page and studio run without a key. Record and replay a note, type an update, select public commits, check event tags and copy Markdown. With a server key, the studio can request Saaras transcription and Sarvam 105B drafting. The live provider round trip still needs verification.
+
+![The landing page with the orange envelope courier](docs/landing.png)
 
 ## What a ping looks like
 
@@ -30,7 +32,7 @@ The voice note captures the relief. The commits supply the technical detail. You
 | **Ping Radar** | See what you've shipped, which links you submitted and what's still awaiting review. |
 | **Journey Replay** | Turn the milestones you choose into a timeline and a narrated build story. |
 
-We're starting with **Saaras** for mixed-language speech and **Sarvam 105B** for drafting from selected evidence. **Sarvam Translate** and **Bulbul** are planned for regional editions and narration. Our first experiment will compare English and Tanglish recordings of the same update and measure how much editing each draft needs.
+The studio currently shows the ten most recent public commits on the default branch. You choose which subjects to include. The journal, Radar, Replay, translation, narration and automatic posting are roadmap features. Our first experiment will compare English and Tanglish recordings of the same update and measure how much editing each draft needs.
 
 ## Follow the build
 
@@ -40,14 +42,34 @@ We're starting with **Saaras** for mixed-language speech and **Sarvam 105B** for
 
 ## Local setup
 
-You can inspect the design with Git alone.
+Use Node.js 24 and npm. From a fresh checkout, run the following commands.
 
 ```sh
 git clone https://github.com/lechakrawarthy/-ship-ping.git
 cd ./-ship-ping
+npm ci
+npm run dev
 ```
 
-Open `PRD.md` in a Markdown viewer. No API key is needed for the documents. We'll add tested install, run and deployment steps with the first working app. Please keep credentials and private recordings out of commits and issues.
+Open [the landing page](http://127.0.0.1:3123) or [try the sample](http://127.0.0.1:3123/studio?demo=1). The sample is isolated from your own drafts and always uses local formatting.
+
+1. In [the studio](http://127.0.0.1:3123/studio), record up to 60 seconds. Without a key, play it back and type a note. With a key, choose **Transcribe with Saaras** and review the transcript.
+2. Enter `lechakrawarthy/-ship-ping` or another public GitHub repository. Click **Fetch** and choose relevant commits. Skip this step for a note-only draft.
+3. Choose **Format draft** or **Generate with Sarvam 105B**. Review the editable Markdown, check event mentions and copy it. The studio never publishes on your behalf.
+
+### Enable live Sarvam requests
+
+Copy `.env.example` to `.env.local` if the local file is missing. Set `SARVAM_API_KEY` using [Indus](https://indus.sarvam.ai/), restart the server and refresh the studio. Never prefix the key with `NEXT_PUBLIC_`. Keep it out of screenshots, issues and commits.
+
+Transcription sends audio to [Saaras](https://docs.sarvam.ai/api/api-guides-tutorials/models/saaras) in one or two WAV clips. Generation sends the note and selected commit subjects to [Sarvam 105B](https://docs.sarvam.ai/api/token-factory/chat-completions). These actions consume credits. Drafts and selected changes are saved in browser storage. Raw recordings are temporary. Avoid entering secrets.
+
+### Verification and deployment limits
+
+- `npm test` runs the local unit and mocked provider tests.
+- With Chrome installed and the dev server running without a key, run `npx playwright test tests/studio.spec.ts` to check mobile layout and the studio with a simulated microphone.
+- `npm run build` checks the production build. Stop the dev server before using `npm start` on the same port.
+
+This prototype binds to loopback. The server checks the local origin and limits paid requests in memory. Do not expose a configured instance through a public proxy. Add authentication, durable usage limits and budget enforcement before a public AI launch.
 
 **What would you leave out of your Git history before turning it into a public post?** Share an example with fictional data in [Issues](https://github.com/lechakrawarthy/-ship-ping/issues).
 
