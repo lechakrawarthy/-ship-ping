@@ -43,7 +43,10 @@ test("local API boundaries and Saaras to 105B contract", async (t) => {
     }
     assert.equal(url, "https://api.sarvam.ai/v2/chat/completions");
     const body = JSON.parse(init.body);
-    assert.equal(body.model, "sarvam-105b");
+    assert.equal(body.model, "sarvam-105b-conversations");
+    assert.deepEqual(JSON.parse(body.messages[1].content).commitTitles, [
+      "Fix callback",
+    ]);
     assert.match(body.messages[1].content, /Fixed login/);
     return Response.json({
       choices: [{ message: { content: "Login works again." } }],
@@ -57,4 +60,16 @@ test("local API boundaries and Saaras to 105B contract", async (t) => {
   );
   assert.deepEqual(await response.json(), { text: "Login works again." });
   assert.equal(mock.mock.calls.length, 2);
+  mock.mock.mockImplementationOnce(async () =>
+    Response.json({
+      choices: [
+        { finish_reason: "length", message: { content: "A partial sentence" } },
+      ],
+    }),
+  );
+  const truncated = await draft(
+    request(JSON.stringify({ note: text, subjects: [] })),
+  );
+  assert.equal(truncated.status, 422);
+  assert.equal((await truncated.json()).text, undefined);
 });
