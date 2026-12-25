@@ -9,6 +9,7 @@ import {
   Check,
 } from "lucide-react";
 import Link from "next/link";
+import { languages, translateDraft, segments } from "../../lib/translation";
 import Recorder from "./recorder";
 import { context, type Evidence } from "../../lib/evidence";
 import { Change, format, secret, checkTags } from "../../lib/ping";
@@ -138,6 +139,7 @@ export default function Studio({
         if (!r.ok) throw Error(data.error);
         text = data.text;
       }
+      saveOriginal("");
       remember(draft);
       edit(format(text, chosen, event));
       say(
@@ -153,6 +155,32 @@ export default function Studio({
   }
   const issues = event ? checkTags(draft) : [];
   const unsafe = secret(draft) || secret(note);
+  const [language, selectLanguage] = useState("hi-IN");
+  const [original, saveOriginal] = useState("");
+  async function translate() {
+    set("Translating");
+    say("");
+    try {
+      const translated = await translateDraft(draft, async (input) => {
+        const res = await fetch("/api/translate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ input, target: language }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw Error(data.error);
+        return data.text;
+      });
+      remember(draft);
+      saveOriginal(draft);
+      edit(translated);
+      say("Translated with Mayura. Check names and meaning before sharing.");
+    } catch (e) {
+      say(e instanceof Error ? e.message : "Translation failed.");
+    } finally {
+      set("");
+    }
+  }
   async function copy() {
     try {
       await navigator.clipboard.writeText(draft);
@@ -329,6 +357,41 @@ export default function Studio({
               say("");
             }}
           />
+          {live && (
+            <fieldset disabled={!!busy} className="translation">
+              <div className="row">
+                <select
+                  aria-label="Translate English to"
+                  value={language}
+                  onChange={(e) => selectLanguage(e.target.value)}
+                >
+                  {Object.entries(languages).map(([id, name]) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  className="btn"
+                  disabled={!draft.trim() || unsafe}
+                  onClick={translate}
+                >
+                  {busy === "Translating" ? "Translating…" : "Translate"}
+                </button>
+              </div>
+              <p>
+                English → {languages[language as keyof typeof languages]} ·
+                Mayura · {segments(draft).filter((p) => p.translate).length}{" "}
+                passages
+              </p>
+              {original && (
+                <details>
+                  <summary>Compare with original</summary>
+                  <p style={{ whiteSpace: "pre-wrap" }}>{original}</p>
+                </details>
+              )}
+            </fieldset>
+          )}
           {unsafe ? (
             <p role="alert">
               Remove possible credentials from your note or draft.
