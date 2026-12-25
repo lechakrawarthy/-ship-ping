@@ -1,10 +1,12 @@
 # [ship]ping — Product requirements
 
-**Version 1.0 · December 25, 2026 · Proposed for implementation**  
-**Track** — Resolution 07, Post More Online · **Team** — [ship]ping  
+**Version 1.0 · December 25, 2026 · Local prototype**
+
+**Track** — Resolution 07, Post More Online · **Team** — [ship]ping
+
 **Tagline** — You ship the code. We ping the world.
 
-This document supersedes the [original sketch of the product](prd.txt). The original remains as a record of Day 1. Everything described below is planned unless explicitly marked complete.
+This document supersedes the [original sketch of the product](prd.txt). The original remains as a record of Day 1. The [README](README.md) tracks implemented features. The criteria below describe the target release. Live Sarvam verification is pending.
 
 ## 1. Product decision
 
