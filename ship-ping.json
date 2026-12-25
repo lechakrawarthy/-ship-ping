@@ -1,0 +1,17 @@
+[
+  {
+    "date": "2026-12-26",
+    "text": "How much of a commit should go into a post? The Studio now shows changed files and symbols. I can opt into sharing those names without sending raw patches. I also ran one Mayura translation in each of ten Indian languages. The next check is whether those translations sound natural.",
+    "url": "https://github.com/lechakrawarthy/-ship-ping/commit/169015fae1c492028b60568aa7f4a0b92ff0e003"
+  },
+  {
+    "date": "2026-12-25",
+    "text": "The first recording made it through Saaras word for word, but the draft came back empty. The model had used its whole token budget. Switching to Sarvam 105B Conversations gave me a usable post with the commit and event tags attached.",
+    "url": "https://github.com/lechakrawarthy/-ship-ping/commit/daf5454d6abb1a6221987420cb0b6d937509b332"
+  },
+  {
+    "date": "2026-12-25",
+    "text": "One text file and a question. Could a developer who avoids social feeds use a voice note and a GitHub commit to tell the story behind a fix?",
+    "url": "https://github.com/lechakrawarthy/-ship-ping/commit/c77df2b6912ece0c39436d00977da8796345a086"
+  }
+]
