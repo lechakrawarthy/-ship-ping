@@ -6,7 +6,9 @@ I don't have an X account. I don't like posting on LinkedIn. I picked **Post Mor
 
 The idea behind **[ship]ping** is simple. Tell a teammate what finally worked, in whatever mix of languages comes naturally. Pick the commits that go with the story. Get an editable post that sounds like you, with a way to check what it says before you share it.
 
-**Day 1 · December 25, 2026 · Local prototype.** The landing page and studio run without a key. Record and replay a note, type an update, select public commits, check event tags and copy Markdown. With a server key, the studio can request Saaras transcription and Sarvam 105B drafting. The live provider round trip still needs verification.
+**Day 1 · December 25, 2026 · Local prototype.** The landing page and studio run without a key. Record and replay a note, type an update, select public commits, check event tags and copy Markdown. With a server key, the studio uses Saaras v4 and Sarvam 105B Conversations.
+
+We verified the live flow in Chrome with a synthetic English recording and the first public commit. The transcript matched the spoken words and the editable draft included the selected commit link and all three event tags. Mixed-language testing with real speakers is next.
 
 ![The landing page with the orange envelope courier](docs/landing.png)
 

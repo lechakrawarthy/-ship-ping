@@ -6,7 +6,7 @@
 
 **Tagline** — You ship the code. We ping the world.
 
-This document supersedes the [original sketch of the product](prd.txt). The original remains as a record of Day 1. The [README](README.md) tracks implemented features. The criteria below describe the target release. Live Sarvam verification is pending.
+This document supersedes the [original sketch of the product](prd.txt). The original remains as a record of Day 1. The [README](README.md) tracks implemented features. The criteria below describe the target release. An English smoke test passed with live Saaras v4 and Sarvam 105B Conversations. Mixed-language evaluation remains open.
 
 ## 1. Product decision
 
