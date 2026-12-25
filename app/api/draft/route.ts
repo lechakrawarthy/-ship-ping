@@ -1,5 +1,5 @@
-import { error, gate, sarvam } from "../../../lib/sarvam";
-import { secret } from "../../../lib/ping";
+import { error, gate, sarvam } from "../../../lib/sarvam.ts";
+import { secret } from "../../../lib/ping.ts";
 export async function POST(req: Request) {
   const denied = gate(req);
   if (denied) return denied;

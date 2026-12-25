@@ -1,13 +1,14 @@
-import { secret } from "./ping";
+import { secret } from "./ping.ts";
 export function configured() {
   return !!process.env.SARVAM_API_KEY?.trim();
 }
 let calls: number[] = [];
 export function gate(req: Request) {
-  const host = new URL(req.url).host;
+  // Next may normalize 127.0.0.1 to localhost in req.url.
+  const host = req.headers.get("host") ?? "";
   if (
     !/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host) ||
-    req.headers.get("host") !== host ||
+    process.env.VERCEL ||
     req.headers.get("origin") !== "http://" + host
   )
     return error("Paid requests are limited to the local studio.", 403);

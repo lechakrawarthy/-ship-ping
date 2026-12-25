@@ -1,4 +1,4 @@
-import { gate, error, sarvam } from "../../../lib/sarvam";
+import { gate, error, sarvam } from "../../../lib/sarvam.ts";
 export async function POST(req: Request) {
   const denied = gate(req);
   if (denied) return denied;
