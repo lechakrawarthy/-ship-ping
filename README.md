@@ -6,7 +6,9 @@ I don't have an X account. I don't like posting on LinkedIn. I picked **Post Mor
 
 The idea behind **[ship]ping** is simple. Tell a teammate what finally worked, in whatever mix of languages comes naturally. Pick the commits that go with the story. Get an editable post that sounds like you, with a way to check what it says before you share it.
 
-**Day 1 · December 25, 2026 · Local prototype.** The landing page and studio run without a key. Record and replay a note, type an update, select public commits, check event tags and copy Markdown. With a server key, the studio uses Saaras v4 and Sarvam 105B Conversations.
+[Open the Studio](https://ship-ping.vercel.app/studio) · [Try a sample](https://ship-ping.vercel.app/studio?demo=1) · [Ping Radar](https://ship-ping.vercel.app/radar) · [Read our build journal](https://ship-ping.vercel.app/journal?repo=lechakrawarthy/-ship-ping)
+
+**Day 2 · December 26, 2026.** The public site works without an account for recording, playback, GitHub inspection, Markdown formatting, preview, tracking and journal links. For live AI, choose **Connect Sarvam** and use your own key. Requests go directly from the browser to Sarvam with the key in memory. Refresh or disconnect to clear it. Never paste a key into the draft.
 
 We verified the live flow in Chrome with a synthetic English recording and the first public commit. The transcript matched the spoken words and the editable draft included the selected commit link and all three event tags. Mixed-language testing with real speakers is next.
 
@@ -34,7 +36,15 @@ The voice note captures the relief. The commits supply the technical detail. You
 | **Ping Radar** | See what you've shipped, which links you submitted and what's still awaiting review. |
 | **Journey Replay** | Turn the milestones you choose into a timeline and a narrated build story. |
 
-The studio currently shows the ten most recent public commits on the default branch. You choose which subjects to include. The journal, Radar, Replay, translation, narration and automatic posting are roadmap features. Our first experiment will compare English and Tanglish recordings of the same update and measure how much editing each draft needs.
+The Studio shows ten recent public commits on the default branch. Inspect a selected commit to see up to twelve files and changed declarations. Choose whether to include file and symbol names. Raw patches stay out of model prompts.
+
+**Translation.** Generate or write an English draft, select a target language, then use **Translate**. Mayura processes up to eight short passages, each up to 1,000 characters. The Studio keeps the commit footer, URLs, code spans and event tags outside the translation. We tested one short sentence in each of ten languages. Check the translation against the original before sharing.
+
+**Radar.** Log a public post URL and manually record its review status. The tracker uses publication dates in India and estimates social points only. It does not submit anything to the organizer. History stays in this browser on this origin.
+
+**Journal.** Check only the summaries you want to share. A snapshot carries its data in the URL fragment. Anyone who gets a copy can keep reading it. For an editable, stable link, download the selected entries as [ship-ping.json](ship-ping.json) and commit the file at the root of your public repository. Open `https://ship-ping.vercel.app/journal?repo=OWNER/REPO` and replace the placeholders. Update that file to change the timeline.
+
+Narration, Journey Replay and automatic publishing are still planned.
 
 ## Follow the build
 
@@ -68,10 +78,10 @@ Transcription sends audio to [Saaras](https://docs.sarvam.ai/api/api-guides-tuto
 ### Verification and deployment limits
 
 - `npm test` runs the local unit and mocked provider tests.
-- With Chrome installed and the dev server running without a key, run `npx playwright test tests/studio.spec.ts` to check mobile layout and the studio with a simulated microphone.
+- With Chrome installed and the dev server running, use `npx playwright test '.*spec.ts'` to check layout, recording, drafts and journal sharing. Set `PREVIEW_URL` to the public deployment to include key isolation and the hosted journal tests. AI calls in these browser tests are mocked.
 - `npm run build` checks the production build. Stop the dev server before using `npm start` on the same port.
 
-This prototype binds to loopback. The server checks the local origin and limits paid requests in memory. Do not expose a configured instance through a public proxy. Add authentication, durable usage limits and budget enforcement before a public AI launch.
+The local server binds to loopback and limits paid requests in memory. The Vercel deployment does not use a shared Sarvam key. Use the browser session option for individual access. Do not expose a configured local instance through a public proxy.
 
 **What would you leave out of your Git history before turning it into a public post?** Share an example with fictional data in [Issues](https://github.com/lechakrawarthy/-ship-ping/issues).
 
