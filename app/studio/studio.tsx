@@ -503,6 +503,9 @@ export default function Studio({
             )}
           </div>
           <p role="status">{message}</p>
+          <Link href={draft && !demo && !unsafe ? "/radar?draft=1" : "/radar"}>
+            Ping Radar · Log a published post →
+          </Link>
           <a href="https://dev.to/new" target="_blank" rel="noreferrer">
             Open DEV editor ↗
           </a>

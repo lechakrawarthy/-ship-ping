@@ -19,6 +19,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               <span>[</span>ship<span>]</span>ping
             </Link>
             <div className="navlinks">
+              <Link href="/radar">Ping Radar</Link>
               <Link href="/#how">How it works</Link>
               <a
                 href="https://github.com/lechakrawarthy/-ship-ping"
