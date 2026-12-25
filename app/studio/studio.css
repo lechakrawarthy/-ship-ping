@@ -1,0 +1,137 @@
+.studio {
+  padding: 52px 0;
+  max-width: 1080px;
+}
+.studiohead,
+.row,
+.studio h3,
+.studio label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.studiohead,
+.commits .row {
+  justify-content: space-between;
+}
+.studio a {
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  font-weight: 700;
+}
+.mode {
+  margin: 16px 0 24px;
+}
+.panels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+.panel {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  border: 2px solid;
+  border-radius: 20px;
+  box-shadow: 4px 5px;
+  background: #fffef9;
+  padding: 28px;
+}
+.panel:last-child {
+  background: #f3f0ff;
+}
+.studio fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: grid;
+  gap: 16px;
+}
+.studio textarea,
+.studio input:not([type="checkbox"]) {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #aaa696;
+  border-radius: 10px;
+  padding: 14px;
+  background: white;
+  color: inherit;
+  font:
+    500 16px/1.6 "Manrope Variable",
+    sans-serif;
+  resize: vertical;
+}
+.studio h3 {
+  margin: 4px 0;
+}
+.studio p,
+.studio label {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.studio p:empty,
+.commits:empty {
+  display: none;
+}
+.studio .btn {
+  font-size: 15px;
+  padding: 12px 18px;
+}
+.studio .full {
+  width: 100%;
+  padding: 16px;
+}
+.studio input[type="checkbox"] {
+  accent-color: var(--ink);
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.commits {
+  max-height: 170px;
+  overflow: auto;
+}
+.commits .row {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.commits a {
+  font: 13px var(--mono);
+}
+.studio audio {
+  width: 100%;
+}
+.studio label {
+  cursor: pointer;
+}
+.studio #draft {
+  flex: 1;
+  min-height: 300px;
+  font: 500 14px/1.7 var(--mono);
+}
+.studio [role="alert"] {
+  color: #9e2200;
+}
+@media (max-width: 820px) {
+  .panels {
+    grid-template-columns: 1fr;
+  }
+  .panel {
+    padding: 18px;
+  }
+  .studio {
+    padding: 32px 0;
+  }
+  .studio h2 {
+    font-size: 32px;
+  }
+  .studio .btn {
+    padding: 12px;
+  }
+  .studio fieldset {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
