@@ -1,3 +1,4 @@
+import { speechBody } from "../../../lib/requests.ts";
 import { gate, error, sarvam } from "../../../lib/sarvam.ts";
 export async function POST(req: Request) {
   const denied = gate(req);
@@ -18,13 +19,8 @@ export async function POST(req: Request) {
     buf.readUInt16LE(34) !== 16
   )
     return error("Invalid recording.");
-  const form = new FormData();
-  form.set(
-    "file",
+  const form = speechBody(
     new Blob([new Uint8Array(buf)], { type: "audio/wav" }),
-    "note.wav",
   );
-  form.set("model", "saaras:v4");
-  form.set("mode", "codemix");
   return sarvam("speech-to-text", form, (d) => d.transcript);
 }

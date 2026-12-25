@@ -1,4 +1,7 @@
 "use client";
+import Markdown from "react-markdown";
+import { provider } from "./provider";
+
 import { useState, useEffect } from "react";
 import {
   Copy,
@@ -21,12 +24,16 @@ const first = {
   url: "https://github.com/lechakrawarthy/-ship-ping/commit/c77df2b",
 };
 export default function Studio({
-  live,
+  live: serverKey,
   demo,
 }: {
   live: boolean;
   demo: boolean;
 }) {
+  const [key, connect] = useState("");
+  const [preview, showPreview] = useState(false);
+  const live = serverKey || !!key;
+  const ai = provider(key);
   const [note, write] = useState(demo ? sample : "");
   const [repo, changeRepo] = useState(demo ? "lechakrawarthy/-ship-ping" : "");
   const [changes, list] = useState<Change[]>(demo ? [first] : []);
@@ -122,22 +129,15 @@ export default function Studio({
     try {
       let text = note;
       if (live) {
-        const r = await fetch("/api/draft", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            note,
-            subjects: chosen.map((c) =>
-              context(
-                c.title,
-                include.includes(c.sha) ? details[c.sha]?.files : undefined,
-              ),
+        text = await ai.generate(
+          note,
+          chosen.map((c) =>
+            context(
+              c.title,
+              include.includes(c.sha) ? details[c.sha]?.files : undefined,
             ),
-          }),
-        });
-        const data = await r.json();
-        if (!r.ok) throw Error(data.error);
-        text = data.text;
+          ),
+        );
       }
       saveOriginal("");
       remember(draft);
@@ -161,16 +161,9 @@ export default function Studio({
     set("Translating");
     say("");
     try {
-      const translated = await translateDraft(draft, async (input) => {
-        const res = await fetch("/api/translate", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ input, target: language }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw Error(data.error);
-        return data.text;
-      });
+      const translated = await translateDraft(draft, (input) =>
+        ai.translate(input, language),
+      );
       remember(draft);
       saveOriginal(draft);
       edit(translated);
@@ -186,6 +179,7 @@ export default function Studio({
       await navigator.clipboard.writeText(draft);
       say("Markdown copied. Nothing was published.");
     } catch {
+      showPreview(false);
       const field = document.querySelector<HTMLTextAreaElement>("#draft");
       field?.select();
       say("Use Ctrl+C or Cmd+C to copy the selection.");
@@ -194,21 +188,70 @@ export default function Studio({
   return (
     <main className="wrap studio">
       <div className="studiohead">
-        <h2>
-          Send a ping<span>.</span>
-        </h2>
+        <div>
+          <small>STUDIO / DEV COMMUNITY</small>
+          <h2>
+            Send a ping<span>.</span>
+          </h2>
+        </div>
         <Link href={demo ? "/studio" : "/studio?demo=1"}>
           {demo ? "Leave sample" : "Try sample"} →
         </Link>
       </div>
-      <p className="mode">
-        {demo
-          ? "Sample · Changes here are temporary."
-          : live
-            ? "Sarvam enabled · Generating sends your note and selected commit subjects to Sarvam."
-            : "Local mode · Add SARVAM_API_KEY to .env.local and restart to enable AI."}{" "}
-        {!demo && "Drafts save in this browser."}
-      </p>
+      <div className="connection">
+        <div className="row">
+          <span className={"chip " + (live ? "online" : "")}>
+            {demo ? "Sample" : live ? "Sarvam enabled" : "Local mode"}
+          </span>
+          <p>
+            {demo
+              ? "Try a sample draft. Changes here are temporary."
+              : live
+                ? "Your chosen inputs go to Sarvam. Drafts stay in this browser."
+                : "Type or record for playback. Connect your own key for AI."}
+          </p>
+        </div>
+        {!demo &&
+          !serverKey &&
+          (key ? (
+            <button disabled={!!busy} onClick={() => connect("")}>
+              Disconnect key
+            </button>
+          ) : (
+            <details>
+              <summary>Connect Sarvam</summary>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const field = e.currentTarget.elements.namedItem(
+                    "clientKey",
+                  ) as HTMLInputElement;
+                  connect(field.value.trim());
+                  field.value = "";
+                }}
+              >
+                <p>
+                  Optional. Your key stays in memory on this page. Audio, text
+                  and your key go directly to Sarvam when you use AI. Your
+                  account is billed. Refresh to disconnect.
+                </p>
+                <div className="row">
+                  <input
+                    name="clientKey"
+                    aria-label="Sarvam API key"
+                    type="password"
+                    required
+                    autoComplete="off"
+                    placeholder="Your Sarvam API key"
+                  />
+                  <button className="btn dark" disabled={!!busy}>
+                    Connect
+                  </button>
+                </div>
+              </form>
+            </details>
+          ))}
+      </div>
       <div className="panels">
         <section className="panel">
           <h3>
@@ -217,6 +260,7 @@ export default function Studio({
           </h3>
           <fieldset disabled={!!busy && busy !== "Audio"}>
             <Recorder
+              transcribePart={ai.transcribe}
               live={live}
               append={(t) => write((n) => [n, t].filter(Boolean).join(" "))}
               lock={(b) => set(b ? "Audio" : "")}
@@ -325,7 +369,7 @@ export default function Studio({
             </label>
             <button
               className="btn primary full"
-              disabled={!note.trim() || secret(note)}
+              disabled={!note.trim() || secret(note) || note.length > 3000}
               onClick={create}
             >
               {busy === "Drafting"
@@ -337,26 +381,56 @@ export default function Studio({
             </button>
           </fieldset>
         </section>
-        <section className="panel">
+        <section className="panel editor">
           <h3>
             <SquarePen />
             3. Review your post
           </h3>
-          <p>
-            DEV Markdown · Verify the facts and links before sharing. Format
-            again after changing your inputs.
-          </p>
-          <textarea
-            disabled={!!busy}
-            id="draft"
-            aria-label="Draft"
-            placeholder="Your editable post will appear here."
-            value={draft}
-            onChange={(e) => {
-              edit(e.target.value);
-              say("");
-            }}
-          />
+          <div className="row switch">
+            <button aria-pressed={!preview} onClick={() => showPreview(false)}>
+              Markdown
+            </button>
+            <button aria-pressed={preview} onClick={() => showPreview(true)}>
+              Preview
+            </button>
+            <small>{draft.length} chars</small>
+          </div>
+          {preview ? (
+            <div className="rendered">
+              {draft ? (
+                <Markdown
+                  skipHtml
+                  components={{
+                    img: () => null,
+                    a: ({ href, children }) =>
+                      href?.startsWith("https://") ? (
+                        <a href={href} target="_blank" rel="noreferrer">
+                          {children}
+                        </a>
+                      ) : (
+                        <span>{children}</span>
+                      ),
+                  }}
+                >
+                  {draft}
+                </Markdown>
+              ) : (
+                <p>Generate a draft or write in Markdown to preview it.</p>
+              )}
+            </div>
+          ) : (
+            <textarea
+              disabled={!!busy}
+              id="draft"
+              aria-label="Draft"
+              placeholder="Your editable post will appear here."
+              value={draft}
+              onChange={(e) => {
+                edit(e.target.value);
+                say("");
+              }}
+            />
+          )}
           {live && (
             <fieldset disabled={!!busy} className="translation">
               <div className="row">

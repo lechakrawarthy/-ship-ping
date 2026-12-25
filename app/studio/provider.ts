@@ -1,0 +1,74 @@
+import { draftBody, speechBody } from "../../lib/requests";
+import { translateBody } from "../../lib/translation";
+import { secret } from "../../lib/ping";
+// A visitor-supplied key never travels through our server.
+async function direct(key: string, path: string, body: string | FormData) {
+  const headers = new Headers({ "api-subscription-key": key });
+  if (typeof body === "string") headers.set("Content-Type", "application/json");
+  const response = await fetch("https://api.sarvam.ai/" + path, {
+    method: "POST",
+    body,
+    headers,
+    credentials: "omit",
+    redirect: "error",
+    referrerPolicy: "no-referrer",
+    signal: AbortSignal.timeout(40000),
+  });
+  if (!response.ok)
+    throw Error(
+      "Sarvam request failed (" +
+        response.status +
+        "). Check your key and available credits.",
+    );
+  return response.json();
+}
+async function local(path: string, body: Blob | string) {
+  const response = await fetch("/api/" + path, {
+    method: "POST",
+    body,
+    headers:
+      typeof body === "string" ? { "Content-Type": "application/json" } : {},
+  });
+  const data = await response.json();
+  if (!response.ok) throw Error(data.error || "Request failed.");
+  return data.text;
+}
+function checked(value: unknown) {
+  if (typeof value !== "string" || !value.trim() || secret(value))
+    throw Error("No usable text returned. Your original is unchanged.");
+  return value.trim();
+}
+export function provider(key: string) {
+  return {
+    async transcribe(part: Blob) {
+      return checked(
+        key
+          ? (await direct(key, "speech-to-text", speechBody(part))).transcript
+          : await local("transcribe", part),
+      );
+    },
+    async generate(note: string, subjects: string[]) {
+      if (!key)
+        return checked(
+          await local("draft", JSON.stringify({ note, subjects })),
+        );
+      const result = await direct(
+        key,
+        "v2/chat/completions",
+        draftBody(note, subjects),
+      );
+      const choice = result.choices?.[0];
+      return checked(
+        choice?.finish_reason === "length" ? null : choice?.message?.content,
+      );
+    },
+    async translate(input: string, target: string) {
+      return checked(
+        key
+          ? (await direct(key, "translate", translateBody(input, target)))
+              .translated_text
+          : await local("translate", JSON.stringify({ input, target })),
+      );
+    },
+  };
+}

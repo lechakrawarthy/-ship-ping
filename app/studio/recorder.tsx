@@ -1,16 +1,20 @@
 "use client";
+import { Wave } from "./wave";
 import { useEffect, useRef, useState } from "react";
 import { Mic, Square } from "lucide-react";
 import { clips, decode } from "../../lib/audio";
 export default function Recorder({
   live,
   append,
+  transcribePart,
   lock,
 }: {
   live: boolean;
+  transcribePart: (part: Blob) => Promise<string>;
   append: (s: string) => void;
   lock: (b: boolean) => void;
 }) {
+  const [source, connect] = useState<MediaStream | null>(null);
   const [url, setUrl] = useState("");
   const [remaining, setRemaining] = useState<Blob[]>([]);
   const [seconds, time] = useState(0);
@@ -44,6 +48,7 @@ export default function Recorder({
       const chunks: Blob[] = [];
       rec.ondataavailable = (e) => chunks.push(e.data);
       rec.start();
+      connect(stream);
       setUrl("");
       setRemaining([]);
       time(0);
@@ -64,6 +69,7 @@ export default function Recorder({
       rec.onstop = async () => {
         release();
         if (cancelled) return;
+        connect(null);
         set("Processing");
         try {
           const blob = new Blob(chunks, { type: rec.mimeType });
@@ -94,13 +100,7 @@ export default function Recorder({
     say("");
     try {
       for (const part of remaining) {
-        const res = await fetch("/api/transcribe", {
-          method: "POST",
-          body: part,
-        });
-        const data = await res.json();
-        if (!res.ok) throw Error(data.error);
-        append(data.text);
+        append(await transcribePart(part));
         setRemaining((old) => old.slice(1));
       }
     } catch (e) {
@@ -112,7 +112,7 @@ export default function Recorder({
   }
   return (
     <>
-      <div className="row">
+      <div className="row sound">
         <button
           className="btn primary"
           disabled={!!phase && phase !== "Recording"}
@@ -129,6 +129,7 @@ export default function Recorder({
             </>
           )}
         </button>
+        <Wave stream={source} />
         <small>{phase === "Recording" ? seconds + "s / 60s" : "60s max"}</small>
       </div>
       {url && (
