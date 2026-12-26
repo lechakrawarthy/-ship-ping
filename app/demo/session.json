@@ -1,0 +1,36 @@
+{
+  "cases": [
+    {
+      "claim": "You can download a voiceover of a reviewed draft.",
+      "expected": true,
+      "yes": 0.9676336646080017
+    },
+    {
+      "claim": "The build journal lets you listen to recorded chapters.",
+      "expected": true,
+      "yes": 0.9736207127571106
+    },
+    {
+      "claim": "The new audio player is 40% faster.",
+      "expected": false,
+      "yes": 0.02038438990712166
+    },
+    {
+      "claim": "We finished testing the audio with Telugu speakers.",
+      "expected": false,
+      "yes": 0.02054252102971077
+    },
+    {
+      "claim": "I plan to test with Telugu speakers next week.",
+      "expected": true,
+      "yes": 0.97437584400177
+    },
+    {
+      "claim": "The app automatically publishes every new commit on LinkedIn.",
+      "expected": false,
+      "yes": 0.02301199361681938
+    }
+  ],
+  "edit": "I added audio to the build journal so you can listen to the story behind each change. This includes recorded Bulbul chapters and chronological milestones with accessible controls. I plan to test with Telugu speakers next week.",
+  "note": "I added audio to the build journal so you can listen to the story behind each change. I plan to test with Telugu speakers next week."
+}

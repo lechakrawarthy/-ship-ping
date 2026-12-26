@@ -324,3 +324,22 @@ footer {
     transition: none !important;
   }
 }
+
+.tour {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  align-items: center;
+  background: #eee8ff;
+  border: 1px solid var(--ink);
+  border-radius: 14px;
+  font-weight: 800;
+  padding: 16px;
+  margin-bottom: 30px;
+}
+.tour:hover {
+  background: #e0d6ff;
+}
+.tour svg {
+  flex-shrink: 0;
+}
