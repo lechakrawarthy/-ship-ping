@@ -26,7 +26,9 @@ test("review tracking and opt-in snapshot, including mobile and reload", async (
     viewport: { width: 375, height: 780 },
   });
   await reader.goto(link);
-  await expect(reader.getByText("First recording")).toBeVisible();
+  await expect(
+    reader.locator(".replay").getByText("First recording"),
+  ).toBeVisible();
   await expect(reader.getByText("Approved")).toHaveCount(0);
   await reader.close();
   await page.setViewportSize({ width: 375, height: 812 });

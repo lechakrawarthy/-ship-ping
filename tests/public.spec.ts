@@ -50,7 +50,9 @@ test("temporary credentials are used only with Sarvam and clear on reload", asyn
 });
 test("production journal and public GitHub evidence load", async ({ page }) => {
   await page.goto("/journal?repo=lechakrawarthy/-ship-ping");
-  await expect(page.getByText(/One text file and a question/)).toBeVisible({
+  await expect(
+    page.locator(".entry").getByText(/One text file and a question/),
+  ).toBeVisible({
     timeout: 15000,
   });
   await page.goto("/studio");

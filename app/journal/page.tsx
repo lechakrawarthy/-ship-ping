@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { parseJournal, PublicEntry } from "../../lib/radar";
 import { repository } from "../../lib/ping";
 import "../radar/radar.css";
+import { Replay } from "./replay";
 export default function Journal() {
   const [rows, list] = useState<PublicEntry[]>([]);
   const [title, name] = useState("Build journal");
@@ -53,6 +54,7 @@ export default function Journal() {
         <span>.</span>
       </h2>
       <p role="status">{status}</p>
+      {!!rows.length && <Replay key={JSON.stringify(rows)} entries={rows} />}
       {rows.map((r, i) => (
         <section className="entry" key={i}>
           <small>{r.date} · IST</small>
