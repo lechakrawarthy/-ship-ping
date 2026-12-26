@@ -1,0 +1,86 @@
+
+Product Requirements Document (PRD): Ship·Ping
+
+
+1. Product Overview
+
+• Product Name: Ship·Ping (stylized wordplay on "Shipping": Ship code + Ping the world)
+• Tagline: You ship the code. We ping the world.
+• Hackathon Track: Resolution 07 – Post More Online (Sarvam AI Year-End Hackathon)
+• Problem Statement: Hackathon builders are required to post daily build updates with specific hashtags and organizer tags to earn leaderboard points and visibility. However, switching out of an IDE to write copy, format threads, remember mandatory tags, and check post reach breaks deep-work flow and leads to doomscrolling.
+• Solution: Ship·Ping is a voice-first "Build in Public" copilot. Builders record a 15–60 second voice update while coding; Ship·Ping transcribes it (handling Indian accents and Hinglish/regional code-mixing), enriches it with GitHub commit context, enforces mandatory event hashtags/tags, auto-publishes to X and LinkedIn, and pulls live post metrics into a distraction-free Ping Radar dashboard.
+
+2. Target Audience
+
+1. Primary Users: Hackathon builders and indie hackers who want effortless, compliant daily social updates without leaving their coding flow.
+2. Secondary Users: Hackathon organizers seeking consistent brand promotion, tagged mentions, and higher social amplification from participants.
+
+3. Core Sarvam AI Stack
+
+Ship·Ping deeply integrates four Sarvam AI products into one seamless workflow:
+
+Feature	Sarvam AI Product	Role in Ship·Ping
+Voice Capture	Saaras (STT)	Transcribes quick developer voice notes accurately, including technical jargon, Indian accents, and Hinglish/Tanglish code-mixing.
+Post & Thread Engine	Sarvam 105B	Converts raw voice transcripts + custom style prompts + latest GitHub commit message + locked event rules into high-engagement posts.
+Regional Amplification	Mayura / Translate	One-click translation of updates into Hindi, Kannada, Tamil, or Telugu to reach regional Indian developer communities.
+Video Audio Track	Bulbul (TTS)	Generates crisp, natural Indian-accented voiceovers from the generated post so builders can attach audio to screen-recorded demos.
+
+
+4. Functional Requirements
+
+
+F1: Ping Rules (Hackathon Event Presets)
+
+• Builders set up an Event Profile once (e.g., Sarvam Year-End Hackathon).
+• Locked Parameters: Mandatory hashtags (#SarvamYearEndHackathon), required handles (@SarvamAI), GitHub repository URL, and live demo link.
+• Strict Enforcement: The Sarvam 105B system prompt guarantees 100% inclusion of all locked tags and links so builders never lose leaderboard points.
+
+F2: Voice-to-Post Studio ("Send a Ping")
+
+• One-Button Mic Capture: Browser-based audio recorder (MediaRecorder API) with live waveform feedback and a 60-second cap.
+• Context Injectors:
+	• Custom Instructions: Optional prompt overrides (e.g., "Keep it punchy, highlight the latency improvement, add a strong hook").
+	• GitHub Commit Sync: Automatically pulls the latest commit message from the linked repo so Sarvam 105B combines what you coded with what you spoke.
+• Multi-Format Drafts: Outputs a single X post, a 3-tweet X thread, and a LinkedIn milestone update simultaneously.
+
+F3: 1-Click Auto-Ship (Social Publishing)
+
+• Connected Accounts: OAuth integration with X (Twitter) API v2 and LinkedIn Share API.
+• Publishing Modes:
+	• Review & Ship: Quick inline edit and one-click publish directly from Ship·Ping.
+	• Auto-Ping Mode: Hands-free timer that automatically posts 30 seconds after voice recording finishes (with an instant "Cancel" button).
+
+F4: Ping Radar (Distraction-Free Analytics Dashboard)
+
+• Unified Reach Metrics: Pulls live impressions, likes, reposts, and replies for all posts shipped via Ship·Ping—eliminating the need to open X or LinkedIn feeds.
+• Ship·Ping Streak: Visual daily streak tracker (modeled after GitHub's contribution graph) paired with cumulative hackathon impressions.
+
+5. User Journey
+
+1. Configure Once: User signs in, links X/LinkedIn, and creates their Ping Rule (#SarvamYearEndHackathon, @SarvamAI, GitHub repo).
+2. Speak (30 sec): User clicks Send a Ping and speaks naturally: "Just wired up Saaras speech-to-text and got transcription under 800ms. Next up is connecting the X API."
+3. Synthesize (5 sec): Sarvam 105B blends the transcript with the latest GitHub commit, applies the user's tone preference, and locks in the event tags.
+4. Ship (1 click): User hits Ship Now (or lets Auto-Ping fire) to publish straight to X/LinkedIn.
+5. Track: User checks Ping Radar inside the app to monitor live impressions and streak status without doomscrolling.
+
+6. Technical Architecture
+
+• Frontend: Next.js 14 (App Router), Tailwind CSS, Shadcn UI, Lucide Icons.
+• Backend: Next.js API Routes / Server Actions.
+• Database & Auth: Supabase (PostgreSQL for Ping Rules, post history, and cached engagement stats) + NextAuth.js (X, LinkedIn, GitHub OAuth).
+• AI Pipeline: Sarvam AI REST APIs (Saaras, Sarvam 105B, Mayura, Bulbul).
+• Deployment: Vercel.
+
+7. 5-Day Sprint Schedule (Dec 25 – Dec 30)
+
+• Day 1 (Dec 25 – Tonight): Initialize ship-ping GitHub repository (push commit #1), scaffold Next.js + Tailwind UI, and verify Saaras STT audio transcription.
+• Day 2 (Dec 26): Build Ping Rules + Sarvam 105B generation pipeline + GitHub latest-commit fetcher. (Dogfood: Use Ship·Ping to post Day 2's update!)
+• Day 3 (Dec 27): Connect X API v2 publishing + Mayura regional language translation toggle.
+• Day 4 (Dec 28): Build Ping Radar analytics dashboard + Bulbul TTS audio recap export.
+• Day 5 (Dec 29–30): Final UI polish, Vercel production deploy, record 90-second live demo (speaking a ping -> watching it publish live to X -> viewing Ping Radar stats), and submit.
+
+8. Judging & Success Criteria
+
+• Self-Validating Demo: At least 5 consecutive daily updates published to X/LinkedIn via Ship·Ping itself during the hackathon.
+• Sarvam Product Depth: Seamless integration of 4 Sarvam APIs (Saaras, Sarvam 105B, Mayura, Bulbul).
+• Speed & Flow: End-to-end voice recording to live published post in under 15 seconds.
