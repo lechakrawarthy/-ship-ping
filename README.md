@@ -10,7 +10,28 @@ The idea behind **[ship]ping** is simple. Tell a teammate what finally worked, i
 
 [Open the Studio](https://ship-ping.vercel.app/studio) · [Try a sample](https://ship-ping.vercel.app/studio?demo=1) · [Ping Radar](https://ship-ping.vercel.app/radar) · [Read our build journal](https://ship-ping.vercel.app/journal?repo=lechakrawarthy/-ship-ping)
 
-**Day 2 · December 26, 2026.** The public site works without an account for recording, playback, GitHub inspection, Markdown formatting, preview, tracking and journal links. For live AI, choose **Connect Sarvam** and use your own key. Requests go directly from the browser to Sarvam with the key in memory. Refresh or disconnect to clear it. Never paste a key into the draft.
+## Day 3 · Can you spot the invented claim?
+
+[Interactive demo](https://ship-ping.vercel.app/demo) · [English recording](https://ship-ping.vercel.app/demo-15s.mp4) · [Telugu dub](https://ship-ping.vercel.app/demo-15s-te-IN.mp4)
+
+Watch the 15-second recording. Then compare six lines against the note and commit. We deliberately planted three mistakes in a sample draft. Reveal the Prism scores and see what Gemma changed. The demo replays [saved responses](app/demo/session.json) without spending credits. Six examples illustrate the workflow without establishing accuracy on other posts.
+
+| Task | How it works |
+| --- | --- |
+| Capture | [Saaras and Dictate](app/studio/provider.ts) transcribe voice notes. Dictate accepts developer vocabulary. [Document AI](lib/document.ts) reads cropped English screenshots for review. |
+| Draft | Sarvam 105B turns a note and selected changes into editable Markdown. |
+| Verify | [Prism](lib/review.ts) scores support for each line against supplied evidence. A low score invites review. A high score cannot prove the underlying note is true. |
+| Revise | Token Factory runs Gemma 4 to suggest a rewrite. Compare, accept or undo before copying. |
+| Share | [Mayura](lib/translation.ts) translates prose. [Bulbul](lib/replay.ts) narrates chapters. [Content Studio](scripts/dub.mjs) dubbed the demo using the Ishita preset. |
+
+### Optional author tools
+
+- [Managed Agents](scripts/recap.mjs) generated a private recap from our public journal. Run `node --experimental-strip-types scripts/recap.mjs --brief` offline to inspect up to seven entries. To create an agent, run `node --experimental-strip-types --env-file=.env.local scripts/recap.mjs --setup` once, save the printed ID assignment in .env.local, then repeat without --setup to request a digest. Check dates and links before sharing. Cowork has not been verified separately.
+- **Import an interview** in Studio previews speaker answers from Voice Agents JSON locally. Only import interviews with permission. Remove personal details before adding answers to a saved note. With a separate workspace key in SARVAM_VOICE_API_KEY, `node --experimental-strip-types --env-file=.env.local scripts/interview.mjs ORG WORKSPACE APP INTERACTION` prints filtered JSON for an existing interview. We tested the import with [synthetic English and Telugu answers](tests/interview.spec.ts). The workspace request remains unverified.
+
+## Studio access
+
+The public site works without an account for recording, playback, GitHub inspection, Markdown formatting, preview, tracking and journal links. For live AI, choose **Connect Sarvam** and use your own key. Requests go directly from the browser to Sarvam with the key in memory. Refresh or disconnect to clear it. Never paste a key into the draft.
 
 We verified the live flow in Chrome with a synthetic English recording and the first public commit. The transcript matched the spoken words and the editable draft included the selected commit link and all three event tags. Mixed-language testing with real speakers is next.
 
@@ -46,7 +67,7 @@ The Studio shows ten recent public commits on the default branch. Inspect a sele
 
 **Journal.** Check only the summaries you want to share. A snapshot carries its data in the URL fragment. Anyone who gets a copy can keep reading it. For an editable, stable link, download the selected entries as [ship-ping.json](ship-ping.json) and commit the file at the root of your public repository. Open `https://ship-ping.vercel.app/journal?repo=OWNER/REPO` and replace the placeholders. Update that file to change the timeline.
 
-**[Journey Replay](https://ship-ping.vercel.app/journal?repo=lechakrawarthy/-ship-ping).** Play the three recorded Bulbul chapters without a key. Other journals use device speech when available. To make your own WAV, open a draft with Sarvam connected, review the English narration script and choose **Generate audio**. This uses Sarvam credits.
+**[Journey Replay](https://ship-ping.vercel.app/journal?repo=lechakrawarthy/-ship-ping).** Play the four recorded Bulbul chapters without a key. Other journals use device speech when available. To make your own WAV, open a draft with Sarvam connected, review the English narration script and choose **Generate audio**. This uses Sarvam credits.
 
 **Platform drafts.** Open **Adapt for LinkedIn or X** to review plain text, a single short post or a numbered thread. Check estimated lengths in the destination editor. Sharing is manual.
 
