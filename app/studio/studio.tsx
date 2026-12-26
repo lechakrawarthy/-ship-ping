@@ -18,6 +18,7 @@ import { languages, translateDraft, segments } from "../../lib/translation";
 import Recorder from "./recorder";
 import { context, type Evidence } from "../../lib/evidence";
 import { Change, format, secret, checkTags } from "../../lib/ping";
+import { Review } from "./review";
 const sample =
   "I picked Post More Online even though I avoid social feeds. Today I wrote down the idea for [ship]ping. My first test will be a voice note in Tanglish and a GitHub commit. Can the draft keep the technical details and still sound like me?";
 const first = {
@@ -156,6 +157,7 @@ export default function Studio({
     }
   }
   const issues = event ? checkTags(draft) : [];
+  const evidence = [note, ...chosen.map((c) => c.title)].join("\n");
   const unsafe = secret(draft) || secret(note);
   const [language, selectLanguage] = useState("hi-IN");
   const [original, saveOriginal] = useState("");
@@ -467,6 +469,20 @@ export default function Studio({
                 </details>
               )}
             </fieldset>
+          )}
+          {live && draft.trim() && evidence.trim() && !unsafe && (
+            <Review
+              key={JSON.stringify([draft, evidence])}
+              draft={draft}
+              source={evidence}
+              disabled={!!busy}
+              check={ai.check}
+              apply={(s) => {
+                remember(draft);
+                saveOriginal("");
+                edit(s);
+              }}
+            />
           )}
           {live && draft && !unsafe && (
             <Narrator key={draft} text={draft} speak={ai.narrate} />

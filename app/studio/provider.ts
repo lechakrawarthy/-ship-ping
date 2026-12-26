@@ -1,4 +1,5 @@
 import { dictateBody, draftBody, speechBody } from "../../lib/requests";
+import { reviewBody, readReview, type ReviewInput } from "../../lib/review";
 import { translateBody } from "../../lib/translation";
 import { secret } from "../../lib/ping";
 import { audioRequest } from "../../lib/replay";
@@ -41,6 +42,19 @@ function checked(value: unknown) {
 }
 export function provider(key: string) {
   return {
+    async check(input: ReviewInput, rewrite: boolean): Promise<string> {
+      const body = reviewBody(input, rewrite);
+      if (!key) return local("review", JSON.stringify({ ...input, rewrite }));
+      return readReview(
+        await direct(
+          key,
+          rewrite ? "v2/chat/completions" : "v2/systemone",
+          body,
+        ),
+        input.draft,
+        rewrite,
+      );
+    },
     async narrate(text: string): Promise<string> {
       if (!key) return local("narrate", JSON.stringify({ text }));
       const result = await direct(key, "text-to-speech", audioRequest(text));

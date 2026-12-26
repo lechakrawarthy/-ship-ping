@@ -1,3 +1,39 @@
+.proof {
+  border: 1px solid #a8c6ab;
+  background: #f3f9ed;
+  border-radius: 12px;
+  padding: 14px;
+  overflow-wrap: anywhere;
+}
+.proof summary {
+  font-weight: 800;
+  cursor: pointer;
+}
+.proof summary svg {
+  vertical-align: middle;
+}
+.proof blockquote {
+  margin: 12px 0;
+  padding-left: 12px;
+  border-left: 3px solid #759979;
+  white-space: pre-wrap;
+  font-size: 14px;
+}
+.proof ul {
+  padding: 0;
+  list-style: none;
+}
+.proof li {
+  margin: 12px 0;
+}
+.proof strong {
+  display: block;
+  color: #226138;
+  font-size: 13px;
+}
+.proof strong.caution {
+  color: #a03612;
+}
 .narrator {
   padding: 14px;
   border: 1px solid #bdb5dc;
