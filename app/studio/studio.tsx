@@ -2,6 +2,7 @@
 import Markdown from "react-markdown";
 import { provider } from "./provider";
 import { Narrator } from "./narrator";
+import { Variants } from "./variants";
 
 import { useState, useEffect } from "react";
 import {
@@ -469,6 +470,9 @@ export default function Studio({
           )}
           {live && draft && !unsafe && (
             <Narrator key={draft} text={draft} speak={ai.narrate} />
+          )}
+          {draft.trim() && !unsafe && !issues.length && (
+            <Variants text={draft} />
           )}
           {unsafe ? (
             <p role="alert">

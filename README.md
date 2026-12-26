@@ -44,7 +44,9 @@ The Studio shows ten recent public commits on the default branch. Inspect a sele
 
 **Journal.** Check only the summaries you want to share. A snapshot carries its data in the URL fragment. Anyone who gets a copy can keep reading it. For an editable, stable link, download the selected entries as [ship-ping.json](ship-ping.json) and commit the file at the root of your public repository. Open `https://ship-ping.vercel.app/journal?repo=OWNER/REPO` and replace the placeholders. Update that file to change the timeline.
 
-Narration, Journey Replay and automatic publishing are still planned.
+**[Journey Replay](https://ship-ping.vercel.app/journal?repo=lechakrawarthy/-ship-ping).** Play the three recorded Bulbul chapters without a key. Other journals use device speech when available. To make your own WAV, open a draft with Sarvam connected, review the English narration script and choose **Generate audio**. This uses Sarvam credits.
+
+**Platform drafts.** Open **Adapt for LinkedIn or X** to review plain text, a single short post or a numbered thread. Check estimated lengths in the destination editor. Sharing is manual.
 
 ## Follow the build
 
