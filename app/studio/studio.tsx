@@ -18,7 +18,8 @@ import { languages, translateDraft, segments } from "../../lib/translation";
 import Recorder from "./recorder";
 import { context, type Evidence } from "../../lib/evidence";
 import { Change, format, secret, checkTags } from "../../lib/ping";
-import { Screenshot } from "./screenshot";
+import { interview } from "../../lib/interview";
+import { NoteImport } from "./screenshot";
 import { Review } from "./review";
 const sample =
   "I picked Post More Online even though I avoid social feeds. Today I wrote down the idea for [ship]ping. My first test will be a voice note in Tanglish and a GitHub commit. Can the draft keep the technical details and still sound like me?";
@@ -273,12 +274,18 @@ export default function Studio({
           </fieldset>
           <fieldset disabled={!!busy}>
             {live && (
-              <Screenshot
+              <NoteImport
                 read={ai.screenshot}
                 space={3000 - note.length - (note ? 1 : 0)}
                 append={(s) => write((n) => [n, s].filter(Boolean).join("\n"))}
               />
             )}
+            <NoteImport
+              interview
+              read={interview}
+              space={3000 - note.length - (note ? 1 : 0)}
+              append={(s) => write((n) => [n, s].filter(Boolean).join("\n"))}
+            />
             <textarea
               aria-label="Voice note or typed update"
               value={note}
