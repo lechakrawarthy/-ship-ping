@@ -2,6 +2,8 @@
 
 **You ship the code. We ping the world.**
 
+[Watch the 37-second demo](https://ship-ping.vercel.app/demo.mp4) · A synthetic English voice note goes through the local Studio with live Sarvam requests. The public replay works without a key.
+
 I don't have an X account. I don't like posting on LinkedIn. I picked **Post More Online** for the Sarvam AI Year-End Hackathon because I wanted to build something I'd actually use.
 
 The idea behind **[ship]ping** is simple. Tell a teammate what finally worked, in whatever mix of languages comes naturally. Pick the commits that go with the story. Get an editable post that sounds like you, with a way to check what it says before you share it.

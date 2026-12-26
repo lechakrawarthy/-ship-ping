@@ -20,6 +20,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             </Link>
             <div className="navlinks">
               <Link href="/radar">Ping Radar</Link>
+              <a href="/demo.mp4">Demo</a>
               <Link href="/journal?repo=lechakrawarthy/-ship-ping">
                 Journey Replay
               </Link>
