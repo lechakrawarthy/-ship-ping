@@ -1,14 +1,15 @@
 import { dictateBody, draftBody, speechBody } from "../../lib/requests";
 import { reviewBody, readReview, type ReviewInput } from "../../lib/review";
+import { extractScreenshot } from "../../lib/document";
 import { translateBody } from "../../lib/translation";
 import { secret } from "../../lib/ping";
 import { audioRequest } from "../../lib/replay";
 // A visitor-supplied key never travels through our server.
-async function direct(key: string, path: string, body: string | FormData) {
+async function direct(key: string, path: string, body?: string | FormData) {
   const headers = new Headers({ "api-subscription-key": key });
   if (typeof body === "string") headers.set("Content-Type", "application/json");
   const response = await fetch("https://api.sarvam.ai/" + path, {
-    method: "POST",
+    method: body ? "POST" : "GET",
     body,
     headers,
     credentials: "omit",
@@ -42,6 +43,11 @@ function checked(value: unknown) {
 }
 export function provider(key: string) {
   return {
+    async screenshot(file: File): Promise<string> {
+      return key
+        ? extractScreenshot(file, (path, body) => direct(key, path, body))
+        : local("screenshot", file);
+    },
     async check(input: ReviewInput, rewrite: boolean): Promise<string> {
       const body = reviewBody(input, rewrite);
       if (!key) return local("review", JSON.stringify({ ...input, rewrite }));
