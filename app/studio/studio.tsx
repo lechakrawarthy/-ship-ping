@@ -1,6 +1,7 @@
 "use client";
 import Markdown from "react-markdown";
 import { provider } from "./provider";
+import { Narrator } from "./narrator";
 
 import { useState, useEffect } from "react";
 import {
@@ -465,6 +466,9 @@ export default function Studio({
                 </details>
               )}
             </fieldset>
+          )}
+          {live && draft && !unsafe && (
+            <Narrator key={draft} text={draft} speak={ai.narrate} />
           )}
           {unsafe ? (
             <p role="alert">

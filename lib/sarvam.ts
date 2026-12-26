@@ -54,6 +54,19 @@ export async function sarvam(
         502,
       );
     const text = read(await res.json());
+    if (path === "text-to-speech") {
+      // Arbitrary base64 can contain strings that resemble credential prefixes.
+      const header =
+        typeof text === "string"
+          ? Buffer.from(text.slice(0, 16), "base64")
+          : null;
+      if (
+        header?.toString("ascii", 0, 4) !== "RIFF" ||
+        header.toString("ascii", 8, 12) !== "WAVE"
+      )
+        return error("Invalid WAV response from Bulbul.", 422);
+      return Response.json({ text });
+    }
     if (typeof text !== "string" || !text.trim() || secret(text))
       return error(
         "No usable text returned. Try again or type your note.",

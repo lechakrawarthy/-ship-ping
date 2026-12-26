@@ -1,6 +1,7 @@
 import { draftBody, speechBody } from "../../lib/requests";
 import { translateBody } from "../../lib/translation";
 import { secret } from "../../lib/ping";
+import { audioRequest } from "../../lib/replay";
 // A visitor-supplied key never travels through our server.
 async function direct(key: string, path: string, body: string | FormData) {
   const headers = new Headers({ "api-subscription-key": key });
@@ -40,6 +41,11 @@ function checked(value: unknown) {
 }
 export function provider(key: string) {
   return {
+    async narrate(text: string): Promise<string> {
+      if (!key) return local("narrate", JSON.stringify({ text }));
+      const result = await direct(key, "text-to-speech", audioRequest(text));
+      return result.audios?.[0];
+    },
     async transcribe(part: Blob) {
       return checked(
         key

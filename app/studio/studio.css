@@ -1,3 +1,15 @@
+.narrator {
+  padding: 14px;
+  border: 1px solid #bdb5dc;
+  border-radius: 12px;
+  background: #fffefa;
+}
+.narrator summary svg {
+  vertical-align: middle;
+}
+.narrator[open] > * {
+  margin: 6px 0;
+}
 .studio {
   padding: 52px 0;
   max-width: 1160px;
