@@ -3,6 +3,11 @@ import Markdown from "react-markdown";
 import { provider } from "./provider";
 import { Narrator } from "./narrator";
 import { Variants } from "./variants";
+import { SocialPanel, type SocialNotice } from "./social-panel";
+import type {
+  AccountsResponse,
+  SocialPlatform,
+} from "../../lib/social/types";
 
 import { useState, useEffect } from "react";
 import {
@@ -25,6 +30,33 @@ const first = {
   sha: "c77df2b",
   url: "https://github.com/lechakrawarthy/-ship-ping/commit/c77df2b",
 };
+const SOCIAL_LABEL: Record<SocialPlatform, string> = {
+  x: "X",
+  linkedin: "LinkedIn",
+  threads: "Threads",
+};
+function connectError(reason: string | null) {
+  switch (reason) {
+    case "config":
+      return "Direct publishing is not configured on this server, so the connection could not start.";
+    case "denied":
+      return "The connection was cancelled or denied at the provider. Nothing changed.";
+    case "state":
+      return "The sign-in link expired or didn't match this browser. Try connecting again.";
+    case "code":
+      return "The provider didn't return an authorization code. Try connecting again.";
+    case "exchange":
+      return "Could not finish connecting. Check the app credentials and redirect URL, then try again.";
+    case "profile":
+      return "Connected, but your profile could not be read. Check the app's permissions, then try again.";
+    case "cookie_size":
+      return "The connection was too large to store in a secure cookie, so it was not saved.";
+    case "rate_limited":
+      return "Too many connection attempts. Wait a few minutes, then try again.";
+    default:
+      return "Could not connect that account. Try again.";
+  }
+}
 export default function Studio({
   live: serverKey,
   demo,
@@ -68,6 +100,95 @@ export default function Studio({
   const [status, notify] = useState("");
   const [ready, start] = useState(false);
   const [previous, remember] = useState("");
+  const [accounts, setAccounts] = useState<AccountsResponse["accounts"] | null>(
+    null,
+  );
+  const [accountsError, setAccountsError] = useState(false);
+  const [socialNotice, setSocialNotice] = useState<SocialNotice | null>(null);
+  const [disconnecting, setDisconnecting] = useState<SocialPlatform | null>(
+    null,
+  );
+  async function loadAccounts(announce = false) {
+    try {
+      const res = await fetch("/api/social/accounts", { cache: "no-store" });
+      if (!res.ok) throw Error("Could not read social accounts.");
+      const data = (await res.json()) as AccountsResponse;
+      if (!data || typeof data !== "object" || !data.accounts)
+        throw Error("Unexpected social accounts response.");
+      setAccounts(data.accounts);
+      setAccountsError(false);
+      return data.accounts;
+    } catch {
+      setAccounts(null);
+      setAccountsError(true);
+      if (announce)
+        setSocialNotice({
+          kind: "error",
+          text: "Could not refresh social connections. Reload the page to try again.",
+        });
+      return null;
+    }
+  }
+  async function disconnectSocial(platform: SocialPlatform) {
+    if (disconnecting) return;
+    setDisconnecting(platform);
+    try {
+      const res = await fetch("/api/auth/" + platform + "/disconnect", {
+        method: "POST",
+      });
+      if (!res.ok) throw Error("Disconnect failed.");
+      setSocialNotice({
+        kind: "ok",
+        text: SOCIAL_LABEL[platform] + " disconnected on this browser.",
+      });
+      await loadAccounts(true);
+    } catch {
+      setSocialNotice({
+        kind: "error",
+        text: "Could not disconnect " + SOCIAL_LABEL[platform] + ". Try again.",
+      });
+    } finally {
+      setDisconnecting(null);
+    }
+  }
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      await loadAccounts();
+      if (cancelled) return;
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const social = params.get("social");
+        if (!social) return;
+        const platform = params.get("platform");
+        const name =
+          platform === "x" || platform === "linkedin" || platform === "threads"
+            ? SOCIAL_LABEL[platform]
+            : "";
+        if (social === "connected")
+          setSocialNotice({
+            kind: "ok",
+            text:
+              (name || "Social account") +
+              " connected. You can publish from its preview tab.",
+          });
+        else if (social === "error")
+          setSocialNotice({
+            kind: "error",
+            text: connectError(params.get("reason")),
+          });
+        // Drop the one-time OAuth result from the URL so reloads stay quiet.
+        window.history.replaceState(null, "", window.location.pathname);
+      } catch {
+        // URL cleanup is best effort.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // Run once on mount; the loaders read current state through closures.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     if (!demo)
       try {
@@ -254,6 +375,14 @@ export default function Studio({
             </details>
           ))}
       </div>
+      <SocialPanel
+        accounts={accounts}
+        accountsError={accountsError}
+        notice={socialNotice}
+        busyPlatform={disconnecting}
+        onDisconnect={disconnectSocial}
+        onDismissNotice={() => setSocialNotice(null)}
+      />
       <div className="panels">
         <section className="panel">
           <h3>
@@ -472,7 +601,13 @@ export default function Studio({
             <Narrator key={draft} text={draft} speak={ai.narrate} />
           )}
           {draft.trim() && !unsafe && !issues.length && (
-            <Variants text={draft} />
+            <Variants
+              text={draft}
+              accounts={accounts}
+              accountsError={accountsError}
+              allowPublish={!demo}
+              onAccountsChanged={() => loadAccounts(true)}
+            />
           )}
           {unsafe ? (
             <p role="alert">

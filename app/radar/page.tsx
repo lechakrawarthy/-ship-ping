@@ -27,13 +27,40 @@ export default function Dashboard() {
       if (Array.isArray(saved)) list(saved);
       const studio = JSON.parse(localStorage.getItem("ping-v1") || "{}");
       if (studio.repo) change(studio.repo);
-      if (location.search === "?draft=1")
+      const params = new URLSearchParams(location.search);
+      if (params.get("draft") === "1")
         edit(
           (studio.draft || "")
             .split("## Related commits")[0]
             .trim()
             .slice(0, 6000),
         );
+      // The studio stores the post URL and summary right before linking here
+      // after a direct publish. Read it once, then remove it.
+      if (params.get("log") === "1") {
+        const raw = localStorage.getItem("ping-radar-prefill-v1");
+        localStorage.removeItem("ping-radar-prefill-v1");
+        if (raw) {
+          try {
+            const prefill = JSON.parse(raw);
+            const href =
+              prefill && typeof prefill.url === "string"
+                ? canonical(prefill.url)
+                : null;
+            if (href) link(prefill.url.trim());
+            edit(
+              (href && typeof prefill.text === "string" && prefill.text.trim()
+                ? prefill.text
+                : (studio.draft || "").split("## Related commits")[0]
+              )
+                .trim()
+                .slice(0, 6000),
+            );
+          } catch {
+            // Stale prefill is ignored; the form still works.
+          }
+        }
+      }
     } catch {
       say("Browser storage unavailable.");
     }
