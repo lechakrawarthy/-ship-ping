@@ -10,7 +10,7 @@ export default function Recorder({
   lock,
 }: {
   live: boolean;
-  transcribePart: (part: Blob) => Promise<string>;
+  transcribePart: (part: Blob, dictate: boolean) => Promise<string>;
   append: (s: string) => void;
   lock: (b: boolean) => void;
 }) {
@@ -94,13 +94,13 @@ export default function Recorder({
     }
   }
   const stopRef = useRef(() => {});
-  async function transcribe() {
+  async function transcribe(dictate: boolean) {
     set("Transcribing");
     lock(true);
     say("");
     try {
       for (const part of remaining) {
-        append(await transcribePart(part));
+        append(await transcribePart(part, dictate));
         setRemaining((old) => old.slice(1));
       }
     } catch (e) {
@@ -136,16 +136,29 @@ export default function Recorder({
         <>
           <audio controls src={url} />
           {live && remaining.length > 0 && (
-            <button className="btn" disabled={!!phase} onClick={transcribe}>
-              Transcribe with Saaras
-            </button>
+            <div className="row">
+              <button
+                className="btn"
+                disabled={!!phase}
+                onClick={() => transcribe(false)}
+              >
+                Transcribe with Saaras
+              </button>
+              <button
+                className="btn"
+                disabled={!!phase}
+                onClick={() => transcribe(true)}
+              >
+                Clean up with Dictate
+              </button>
+            </div>
           )}
         </>
       )}
       <p role="status">
         {message ||
           (live
-            ? "Transcription sends audio to Saaras and appends text below."
+            ? "Choose Saaras for a transcript or Dictate for polished text with developer terminology. Both send audio to Sarvam."
             : "Playback only · Type your note below to continue.")}
       </p>
     </>

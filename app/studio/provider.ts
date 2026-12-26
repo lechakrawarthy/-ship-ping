@@ -1,4 +1,4 @@
-import { draftBody, speechBody } from "../../lib/requests";
+import { dictateBody, draftBody, speechBody } from "../../lib/requests";
 import { translateBody } from "../../lib/translation";
 import { secret } from "../../lib/ping";
 import { audioRequest } from "../../lib/replay";
@@ -46,7 +46,13 @@ export function provider(key: string) {
       const result = await direct(key, "text-to-speech", audioRequest(text));
       return result.audios?.[0];
     },
-    async transcribe(part: Blob) {
+    async transcribe(part: Blob, dictate = false) {
+      if (dictate)
+        return checked(
+          key
+            ? (await direct(key, "v2/dictate", dictateBody(part))).text
+            : await local("transcribe?mode=dictate", part),
+        );
       return checked(
         key
           ? (await direct(key, "speech-to-text", speechBody(part))).transcript
