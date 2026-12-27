@@ -18,3 +18,14 @@ test("Voice Agents example excludes the consent turn and preserves planned work"
     /Still planned: Native speaker/,
   );
 });
+
+test("recorded Cowork result keeps both journal links and plan", async ({
+  page,
+}) => {
+  await page.goto("/radar");
+  await page.getByText("Write a recap with Indus Cowork").click();
+  await page.getByText("Try Cowork example").click();
+  await expect(page.getByLabel("Editable recap")).toHaveValue(
+    /78fbe45[\s\S]*169015f[\s\S]*Planned/,
+  );
+});
