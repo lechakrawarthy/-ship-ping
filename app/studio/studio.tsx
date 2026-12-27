@@ -654,6 +654,7 @@ export default function Studio({
           </a>
         </section>
       </div>
+      <div className="post-preview-slot" id="post-preview-slot" />
     </main>
   );
 }

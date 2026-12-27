@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -162,8 +163,15 @@ export function Variants({
   const [savedIdentity, setSavedIdentity] = useState<SavedIdentity | null>(null);
   const [confirming, setConfirming] = useState<ConfirmTarget | null>(null);
   const [publishing, setPublishing] = useState(false);
+  const [previewSlot, setPreviewSlot] = useState<HTMLElement | null>(null);
   const inFlight = useRef(false);
   const confirmButton = useRef<HTMLButtonElement>(null);
+
+  // The preview lives full width below the editor/review cards, outside the
+  // narrow "Review your post" panel, so render it through a portal.
+  useEffect(() => {
+    setPreviewSlot(document.getElementById("post-preview-slot"));
+  }, []);
 
   // Editing the source draft resets every variant edit and any stale status.
   if (sourceText !== text) {
@@ -679,17 +687,27 @@ export function Variants({
           </div>
         </details>
 
-        {tab === "LinkedIn" ? (
-          <PostPreviewPanel
-            platform="linkedin"
-            posts={[parts[0] ?? ""]}
-            author={previewAuthor}
-          />
-        ) : tab === "X" || tab === "X thread" ? (
-          <PostPreviewPanel platform="x" posts={parts} author={previewAuthor} />
-        ) : (
-          <ThreadsPreview identity={identity} parts={parts} />
-        )}
+        {previewSlot &&
+          createPortal(
+            <div className={"preview-portal preview-portal-" + SLUG[tab]}>
+              {tab === "LinkedIn" ? (
+                <PostPreviewPanel
+                  platform="linkedin"
+                  posts={[parts[0] ?? ""]}
+                  author={previewAuthor}
+                />
+              ) : tab === "X" || tab === "X thread" ? (
+                <PostPreviewPanel
+                  platform="x"
+                  posts={parts}
+                  author={previewAuthor}
+                />
+              ) : (
+                <ThreadsPreview identity={identity} parts={parts} />
+              )}
+            </div>,
+            previewSlot,
+          )}
 
         <div className="variant-editor">
           {parts.map((part, index) => {

@@ -142,8 +142,8 @@ test("tabs, editable previews, themes, copy, composers and blockers", async ({
   await loadDraft(page, DRAFT);
   await page.evaluate(() => document.fonts.ready);
 
-  // Four tabs with correct roles and keyboard navigation.
-  await expect(page.getByRole("tab")).toHaveText([
+  // Four platform tabs with correct roles and keyboard navigation.
+  await expect(page.locator(".variant-tabs").getByRole("tab")).toHaveText([
     "LinkedIn",
     "X",
     "X thread",
@@ -485,6 +485,147 @@ test("tabs, editable previews, themes, copy, composers and blockers", async ({
     .toBe(390);
 });
 
+test("feed-style previews: full-width slot, X timeline settings and LinkedIn feed at 390px", async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await mockAccounts(page, NONE_CONFIGURED);
+  await loadDraft(page, DRAFT);
+  await page.evaluate(() => document.fonts.ready);
+
+  // The preview sits full width below the editor/review cards, not inside them.
+  const slot = page.locator("#post-preview-slot");
+  const editor = page.locator("section.panel.editor");
+  await expect(
+    slot.locator('section[aria-label="LinkedIn preview"]'),
+  ).toBeVisible();
+  await expect(
+    page.locator('.variant-panel section[aria-label$="preview"]'),
+  ).toHaveCount(0);
+  const slotBox = await slot.boundingBox();
+  const editorBox = await editor.boundingBox();
+  expect(slotBox!.y).toBeGreaterThanOrEqual(editorBox!.y + editorBox!.height);
+  expect(slotBox!.width).toBeGreaterThan(editorBox!.width);
+
+  // LinkedIn: feed background with an inactive top bar (avatar + search box),
+  // then the post card. Desktop/Phone and theme switches stay in the bar.
+  const li = previewPanel(page, "LinkedIn");
+  await expect(li.getByText("Approximate LinkedIn preview")).toBeVisible();
+  const panelBox = await li.boundingBox();
+  expect(panelBox!.x).toBe(slotBox!.x);
+  expect(panelBox!.width).toBe(slotBox!.width);
+  const liTopbar = li.getByTestId("li-topbar");
+  await expect(liTopbar).toBeVisible();
+  await expect(liTopbar.locator('[class*="__avatar"]')).toBeVisible();
+  await expect(li.getByTestId("li-search")).toHaveText("Search");
+  await expect(li.locator("input, textarea, a")).toHaveCount(0);
+  await expect(li.locator("article")).toHaveCount(1);
+  const liWidths: number[] = [];
+  const liSizes = li.getByRole("group", { name: "Screen size" });
+  for (const size of ["Desktop", "Phone"] as const) {
+    await liSizes.getByRole("button", { name: size }).click();
+    await expect(liSizes.getByRole("button", { name: size })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    liWidths.push(
+      Math.round((await li.locator("article").boundingBox())!.width),
+    );
+  }
+  expect(liWidths[1]).toBeLessThan(liWidths[0]);
+  expect(liWidths[1]).toBeLessThanOrEqual(360);
+  // No platform logos, left menus, trends, ads or fake engagement counts.
+  await expect(li.locator("a, nav, [role='menu']")).toHaveCount(0);
+  await expect(li).not.toContainText(
+    /Premium|What's happening|Trending|Launch day|Suggested|Promoted|comments ·|\d+\s*reposts/i,
+  );
+
+  // X: 600px timeline column with For you / Following tabs, then the composer
+  // showing the draft (character ring + inactive Post), then the finished post.
+  // Theme and Desktop/Phone settings live in a side panel next to the column.
+  await page
+    .locator(".variant-tabs")
+    .getByRole("tab", { name: "X", exact: true })
+    .click();
+  const xp = previewPanel(page, "X");
+  await expect(xp.getByText("Approximate X preview")).toBeVisible();
+  const column = xp.getByTestId("x-column");
+  const settings = xp.getByTestId("x-settings");
+  const columnBox = await column.boundingBox();
+  const settingsBox = await settings.boundingBox();
+  expect(Math.round(columnBox!.width)).toBe(600);
+  expect(settingsBox!.x).toBeGreaterThanOrEqual(
+    columnBox!.x + columnBox!.width,
+  );
+  const tabs = xp.getByTestId("x-feed-tabs");
+  await expect(tabs.getByRole("tab")).toHaveText(["For you", "Following"]);
+  await expect(tabs.getByRole("tab", { name: "For you" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await tabs.getByRole("tab", { name: "Following" }).click();
+  await expect(tabs.getByRole("tab", { name: "Following" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(xp.locator("article")).toHaveCount(1);
+  await tabs.getByRole("tab", { name: "For you" }).click();
+  const xComposer = xp.getByTestId("x-composer");
+  const xValue = await page.locator('textarea[aria-label="X"]').inputValue();
+  expect(
+    await xComposer.locator('[class*="__composerText"]').textContent(),
+  ).toBe(xPreviewText(xValue));
+  await expect(xComposer.locator('[class*="__ring"]')).toHaveCount(1);
+  await expect(
+    xComposer.getByRole("button", { name: "Post", exact: true }),
+  ).toBeDisabled();
+  await expect(xComposer.getByText(/^\d+ left$/)).toBeVisible();
+  const composerBox = await xComposer.boundingBox();
+  const xArticleBox = await xp.locator("article").boundingBox();
+  expect(composerBox!.y + composerBox!.height).toBeLessThanOrEqual(
+    xArticleBox!.y + 1,
+  );
+  await expect(settings.getByRole("group", { name: "Preview colors" })).toBeVisible();
+  await expect(settings.getByRole("group", { name: "Screen size" })).toBeVisible();
+  // No platform logos, left menus, trends, ads or fake engagement counts.
+  await expect(xp.locator("a, nav, [role='menu']")).toHaveCount(0);
+  await expect(xp).not.toContainText(
+    /Premium|What's happening|Trending|Launch day|Suggested|Promoted|comments ·|\d+\s*reposts/i,
+  );
+
+  // 390px: X settings move above the timeline column, and both previews stay
+  // inside the viewport without horizontal scrolling.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileSettingsBox = await settings.boundingBox();
+  const mobileColumnBox = await column.boundingBox();
+  expect(mobileSettingsBox!.y + mobileSettingsBox!.height).toBeLessThanOrEqual(
+    mobileColumnBox!.y,
+  );
+  expect(mobileSettingsBox!.x).toBeGreaterThanOrEqual(0);
+  expect(mobileSettingsBox!.x + mobileSettingsBox!.width).toBeLessThanOrEqual(
+    390,
+  );
+  expect(mobileColumnBox!.x + mobileColumnBox!.width).toBeLessThanOrEqual(390);
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+    .toBe(390);
+  await page
+    .locator(".variant-tabs")
+    .getByRole("tab", { name: "LinkedIn", exact: true })
+    .click();
+  const mobileLi = previewPanel(page, "LinkedIn");
+  await expect(mobileLi.getByTestId("li-topbar")).toBeVisible();
+  await expect(mobileLi.getByTestId("li-search")).toHaveText("Search");
+  const mobileLiBox = await mobileLi.boundingBox();
+  expect(mobileLiBox!.x).toBeGreaterThanOrEqual(0);
+  expect(mobileLiBox!.x + mobileLiBox!.width).toBeLessThanOrEqual(390);
+  await expect(mobileLi.getByText("Approximate LinkedIn preview")).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+    .toBe(390);
+});
+
 test("long drafts split into connected X and Threads chains with per-part copy", async ({
   page,
   context,
@@ -537,12 +678,23 @@ test("long drafts split into connected X and Threads chains with per-part copy",
     expect(await xArticles.nth(i).locator("p").textContent()).toBe(
       xPreviewText(value),
     );
-    await expect(xArticles.nth(i).getByText(/^\d+ left$/)).toBeVisible();
     await expect(box).toHaveValue(
       new RegExp("^" + (i + 1) + "/" + xCount + " "),
     );
     await expect(part.locator(".variant-count")).toHaveText(/\/280 weighted$/);
   }
+  // The composer shows part 1 of the thread with its character ring and
+  // inactive Post button; finished posts keep only the action icons.
+  const threadComposer = xPreview.getByTestId("x-composer");
+  expect(
+    await threadComposer.locator('[class*="__composerText"]').textContent(),
+  ).toBe(xPreviewText(await xParts.nth(0).inputValue()));
+  await expect(threadComposer.getByText(/^\d+ left$/)).toBeVisible();
+  await expect(
+    threadComposer.getByRole("button", { name: "Post", exact: true }),
+  ).toBeDisabled();
+  for (let i = 0; i < xCount; i++)
+    await expect(xArticles.nth(i).locator('[class*="__count"]')).toHaveCount(0);
   const xCountLabels = page.locator(".variant-part .variant-count");
   for (let i = 0; i < xCount; i++)
     await expect(xCountLabels.nth(i)).not.toContainText("over limit");
@@ -575,7 +727,12 @@ test("long drafts split into connected X and Threads chains with per-part copy",
   expect(await xArticles.nth(0).locator("p").textContent()).toBe(
     xPreviewText(xPart1),
   );
-  await expect(xArticles.nth(1).getByText(/^\d+ left$/)).toBeVisible();
+  // The composer still shows part 1 and its ring, not the edited second part.
+  expect(
+    await threadComposer.locator('[class*="__composerText"]').textContent(),
+  ).toBe(xPreviewText(xPart1));
+  await expect(threadComposer.getByText(/^\d+ left$/)).toBeVisible();
+  await expect(xArticles.nth(1)).not.toContainText("left");
   await expect(page.locator(".variant-status")).toHaveText("");
 
   // Threads chain.

@@ -793,6 +793,22 @@
   text-decoration: underline;
 }
 
+/* Full-width preview portalled below the editor and review cards. */
+.post-preview-slot {
+  margin-top: 28px;
+  min-width: 0;
+}
+.post-preview-slot:empty {
+  display: none;
+}
+.preview-portal {
+  min-width: 0;
+}
+.preview-portal-threads {
+  max-width: 600px;
+  margin: 0 auto;
+}
+
 /* ---------- Variant editor and actions ---------- */
 .variant-editor {
   display: grid;
