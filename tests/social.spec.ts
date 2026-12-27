@@ -101,6 +101,23 @@ async function stubWindowOpen(page: Page) {
   });
 }
 
+/** The shared PostPreviewPanel used by the LinkedIn, X and X thread tabs. */
+function previewPanel(page: Page, platform: "X" | "LinkedIn") {
+  return page.locator(`section[aria-label="${platform} preview"]`);
+}
+
+/**
+ * The preview shortens long link labels the way X does. Everything else in
+ * the post body is rendered verbatim, so this maps a copied/published part to
+ * the text the preview should display.
+ */
+function xPreviewText(text: string) {
+  return text.replace(/https?:\/\/[^\s]+/g, (url) => {
+    const bare = url.replace(/^https?:\/\/(www\.)?/, "");
+    return bare.length > 26 ? bare.slice(0, 26) + "…" : bare;
+  });
+}
+
 /** Windows clipboards normalize line endings to CRLF; the draft uses LF. */
 async function readClipboard(page: Page) {
   const value = await page.evaluate(() => navigator.clipboard.readText());
@@ -141,12 +158,12 @@ test("tabs, editable previews, themes, copy, composers and blockers", async ({
   await expect(
     page.getByRole("tab", { name: "X", exact: true }),
   ).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByTestId("x-preview")).toBeVisible();
+  await expect(previewPanel(page, "X")).toBeVisible();
   await page.keyboard.press("ArrowLeft");
   await expect(
     page.getByRole("tab", { name: "LinkedIn", exact: true }),
   ).toBeFocused();
-  await expect(page.getByTestId("linkedin-preview")).toBeVisible();
+  await expect(previewPanel(page, "LinkedIn")).toBeVisible();
 
   // Unconfigured server: no Connect buttons, explanation shown, publishing absent.
   await expect(
@@ -157,73 +174,90 @@ test("tabs, editable previews, themes, copy, composers and blockers", async ({
     page.getByText(/Direct publishing isn't configured on this server/).first(),
   ).toBeVisible();
 
-  // LinkedIn preview: approximate badge, identity, highlighted tokens, action row.
-  const li = page.getByTestId("linkedin-preview");
-  await expect(li).toHaveAttribute(
-    "aria-label",
-    "LinkedIn approximate preview",
+  // LinkedIn preview: approximate label, identity, tokens, inactive action row.
+  const li = previewPanel(page, "LinkedIn");
+  await expect(li).toBeVisible();
+  await expect(li.getByText("Approximate LinkedIn preview")).toBeVisible();
+  await expect(li.locator("article strong")).toHaveText("Your name");
+  await expect(li.locator("article header div span").nth(0)).toHaveText(
+    "Your headline",
   );
-  await expect(li.getByText("Approximate preview")).toBeVisible();
-  await expect(li.locator(".pr-name")).toHaveText("Your name");
-  await expect(li.locator(".pr-li-headline")).toHaveText("Your headline");
-  await expect(li.locator(".pr-time")).toHaveText("now");
-  await expect(li.locator(".pr-text")).toContainText(SHORT_NOTE);
-  await expect(li.locator(".pr-link")).toHaveText(
+  await expect(li.locator("article header div span").nth(1)).toHaveText("now");
+  await expect(li.locator("article p")).toContainText(SHORT_NOTE);
+  await expect(li.locator("article p span")).toHaveText([
     "https://github.com/owner/repo/commit/c77df2b",
-  );
-  await expect(li.locator(".pr-hashtag")).toHaveText([
-    "#SarvamYearEndHackathon",
-  ]);
-  await expect(li.locator(".pr-mention")).toHaveText([
     "@SarvamAI",
     "@SarvamForDevs",
+    "#SarvamYearEndHackathon",
   ]);
-  await expect(li.locator('.pr-actions[data-inactive="true"]')).toBeVisible();
+  const liActions = li.locator('div[aria-hidden="true"]');
+  await expect(liActions).toBeVisible();
+  for (const label of ["Like", "Comment", "Repost", "Send"])
+    await expect(liActions).toContainText(label);
   await expect(page.locator(".variant-count").first()).toHaveText(
     /^\d+\/3000$/,
   );
 
-  // Edit the LinkedIn textarea: live preview, 210-char fold and expansion.
+  // Edit the LinkedIn textarea: the preview gets the exact text copy uses,
+  // folds after three lines behind "…more", and expands in place.
   const liText = page.locator('textarea[aria-label="LinkedIn"]');
   const liOriginal = await liText.inputValue();
   const extra = "More detail on the fix and the test. ".repeat(8).trim();
   const longerLi = liOriginal + " " + extra;
   await liText.fill(longerLi);
-  await expect(li.locator(".pr-text")).toContainText("More detail on the fix");
-  await expect(li.locator(".pr-more")).toHaveText("…more");
-  await expect(li.locator(".pr-text")).not.toContainText(extra);
-  await li.locator(".pr-more").click();
-  await expect(li.locator(".pr-more")).toHaveCount(0);
-  await expect(li.locator(".pr-text")).toContainText(extra);
-  await expect(li.locator(".pr-chain-note")).toContainText("…more");
+  const liParagraph = li.locator("article p");
+  expect(await liParagraph.textContent()).toBe(longerLi);
+  await expect(liParagraph).toContainText("More detail on the fix");
+  const more = li.getByRole("button", { name: "…more" });
+  await expect(more).toBeVisible();
+  const folded = await liParagraph.evaluate((el) => ({
+    scrollHeight: el.scrollHeight,
+    clientHeight: el.clientHeight,
+    clamp: getComputedStyle(el).webkitLineClamp,
+  }));
+  expect(folded.clamp).toBe("3");
+  expect(folded.scrollHeight).toBeGreaterThan(folded.clientHeight + 1);
+  await more.click();
+  await expect(more).toHaveCount(0);
+  await expect
+    .poll(() =>
+      liParagraph.evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
+    )
+    .toBe(true);
+  expect(await liParagraph.textContent()).toBe(longerLi);
   await expect(page.locator(".variant-count").first()).toHaveText(
     new RegExp("^" + Array.from(longerLi).length + "/3000$"),
   );
 
-  // X single post preview.
+  // X single post preview: the text passed in matches the copied post, with
+  // only long link labels shortened for display, plus per-post count and cost.
   await openTab(page, "X");
-  const xp = page.getByTestId("x-preview");
+  const xp = previewPanel(page, "X");
   await expect(xp).toBeVisible();
-  await expect(xp).toHaveAttribute("aria-label", "X approximate preview");
-  await expect(xp.getByText("Approximate preview")).toBeVisible();
-  await expect(xp.locator(".pr-post")).toHaveCount(1);
-  await expect(xp.locator(".pr-name")).toHaveText("Your name");
-  await expect(xp.locator(".pr-handle")).toHaveText("@yourhandle");
-  await expect(xp.locator(".pr-time")).toHaveText("now");
-  await expect(xp.locator(".pr-text")).toContainText(SHORT_NOTE);
-  await expect(xp.locator(".pr-link")).toHaveText(
-    "https://github.com/owner/repo/commit/c77df2b",
-  );
-  await expect(xp.locator(".pr-hashtag")).toHaveText([
-    "#SarvamYearEndHackathon",
-  ]);
-  await expect(xp.locator(".pr-mention")).toHaveCount(2);
-  await expect(xp.locator('.pr-actions[data-inactive="true"]')).toBeVisible();
-  await expect(page.locator(".variant-count")).toHaveText(
-    /^\d+\/280 weighted$/,
+  await expect(xp.getByText("Approximate X preview")).toBeVisible();
+  await expect(xp.locator("article")).toHaveCount(1);
+  await expect(xp.locator("article strong")).toHaveText("Your name");
+  await expect(xp.locator("article strong + span")).toHaveText(
+    "@yourhandle · now",
   );
   const xText = page.locator('textarea[aria-label="X"]');
   const xValue = await xText.inputValue();
+  const xParagraph = xp.locator("article p");
+  expect(await xParagraph.textContent()).toBe(xPreviewText(xValue));
+  await expect(xParagraph).toContainText(SHORT_NOTE);
+  await expect(xParagraph.locator("span")).toHaveText([
+    "github.com/owner/repo/comm…",
+    "@SarvamAI",
+    "@SarvamForDevs",
+    "#SarvamYearEndHackathon",
+  ]);
+  const xActions = xp.locator('div[aria-hidden="true"]');
+  await expect(xActions).toBeVisible();
+  await expect(xActions.locator("svg")).toHaveCount(5);
+  await expect(xp.getByText(/^\d+ left$/)).toBeVisible();
+  await expect(page.locator(".variant-count")).toHaveText(
+    /^\d+\/280 weighted$/,
+  );
   await expect(page.getByTestId("x-cost")).toContainText(
     "Estimated X API cost: $0.200",
   );
@@ -231,30 +265,71 @@ test("tabs, editable previews, themes, copy, composers and blockers", async ({
     "1 post with a link at $0.200",
   );
 
-  // Light/dark toggle persists across preview tabs via localStorage.
+  // Desktop/Phone and Light/Dim/Dark switches on the shared panel.
+  const sizes = xp.getByRole("group", { name: "Screen size" });
+  const colors = xp.getByRole("group", { name: "Preview colors" });
   await expect(xp).toHaveAttribute("data-theme", "light");
-  await xp.getByRole("button", { name: "Dark" }).click();
-  await expect(xp).toHaveAttribute("data-theme", "dark");
-  await expect(xp.getByRole("button", { name: "Dark" })).toHaveAttribute(
+  await expect(sizes.getByRole("button", { name: "Desktop" })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
-  expect(
-    await page.evaluate(() => localStorage.getItem("ping-preview-theme-v1")),
-  ).toBe("dark");
+  await expect(sizes.getByRole("button", { name: "Phone" })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  const desktopWidth = await xp
+    .locator("article")
+    .evaluate((el) => el.getBoundingClientRect().width);
+  await sizes.getByRole("button", { name: "Phone" }).click();
+  await expect(sizes.getByRole("button", { name: "Phone" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(sizes.getByRole("button", { name: "Desktop" })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  const phoneWidth = await xp
+    .locator("article")
+    .evaluate((el) => el.getBoundingClientRect().width);
+  expect(phoneWidth).toBeLessThanOrEqual(360);
+  expect(phoneWidth).toBeLessThan(desktopWidth);
+  await sizes.getByRole("button", { name: "Desktop" }).click();
+  await expect(sizes.getByRole("button", { name: "Desktop" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  for (const theme of ["Dim", "Dark", "Light"] as const) {
+    await colors.getByRole("button", { name: theme }).click();
+    await expect(xp).toHaveAttribute("data-theme", theme.toLowerCase());
+    await expect(
+      colors.getByRole("button", { name: theme }),
+    ).toHaveAttribute("aria-pressed", "true");
+  }
+
+  // Threads keeps its own persisted Light/Dark switch, independent of the panel.
   await openTab(page, "Threads");
   const tp = page.getByTestId("threads-preview");
-  await expect(tp).toHaveAttribute("data-theme", "dark");
+  await expect(tp).toHaveAttribute("data-theme", "light");
   await expect(
     page.getByRole("tab", { name: "Threads", exact: true }),
   ).toHaveAttribute("aria-selected", "true");
-  await tp.getByRole("button", { name: "Light" }).click();
-  await expect(tp).toHaveAttribute("data-theme", "light");
-  await openTab(page, "X");
-  await expect(page.getByTestId("x-preview")).toHaveAttribute(
+  await tp.getByRole("button", { name: "Dark" }).click();
+  await expect(tp).toHaveAttribute("data-theme", "dark");
+  expect(
+    await page.evaluate(() => localStorage.getItem("ping-preview-theme-v1")),
+  ).toBe("dark");
+  await openTab(page, "LinkedIn");
+  await expect(previewPanel(page, "LinkedIn")).toHaveAttribute(
     "data-theme",
     "light",
   );
+  await openTab(page, "Threads");
+  await expect(tp).toHaveAttribute("data-theme", "dark");
+  await tp.getByRole("button", { name: "Light" }).click();
+  await expect(tp).toHaveAttribute("data-theme", "light");
+  await openTab(page, "X");
+  await expect(xp).toHaveAttribute("data-theme", "light");
 
   // Copy and composer actions on X.
   await stubWindowOpen(page);
@@ -275,7 +350,7 @@ test("tabs, editable previews, themes, copy, composers and blockers", async ({
   await expect(
     page.getByRole("tab", { name: "X thread", exact: true }),
   ).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByTestId("x-preview")).toBeVisible();
+  await expect(previewPanel(page, "X").locator("article")).toHaveCount(1);
   await expect(page.locator('textarea[aria-label="X thread"]')).toHaveCount(1);
   await expect(
     page.getByRole("button", { name: "Open X composer" }),
@@ -291,6 +366,9 @@ test("tabs, editable previews, themes, copy, composers and blockers", async ({
     .locator('textarea[aria-label="X thread"]')
     .inputValue();
   expect(await readClipboard(page)).toBe(xThreadValue);
+  expect(
+    await previewPanel(page, "X").locator("article p").textContent(),
+  ).toBe(xPreviewText(xThreadValue));
   await page.getByRole("button", { name: "Open X composer" }).click();
   await expect(page.locator(".variant-status")).toHaveText(
     "Opened the X composer. Review the post there before sending.",
@@ -379,10 +457,16 @@ test("tabs, editable previews, themes, copy, composers and blockers", async ({
     "role",
     "alert",
   );
+  // The preview still shows the whole post and flags it as over X's limit.
+  const overLimitPost = xPreviewText("word ".repeat(60) + TAGS);
+  await expect(xp.locator("article")).toHaveCount(1);
+  expect(await xp.locator("article p").textContent()).toBe(overLimitPost);
+  await expect(xp.getByText(/^\d+ over the limit$/)).toBeVisible();
 
   await xBox.fill("Back to a clean post. " + TAGS);
   await expect(page.locator(".variant-blocker")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Copy text" })).toBeEnabled();
+  await expect(xp.getByText(/^\d+ left$/)).toBeVisible();
 
   // Editing the source draft resets variant edits.
   await page.locator("#draft").fill(DRAFT + " Updated.");
@@ -412,7 +496,8 @@ test("long drafts split into connected X and Threads chains with per-part copy",
   await loadDraft(page, LONG_DRAFT);
   await stubWindowOpen(page);
 
-  // X single is blocked while the thread tab is valid.
+  // X single is blocked while the thread tab is valid; its preview still
+  // renders the whole post and marks it over the limit.
   await openTab(page, "X");
   await expect(page.locator(".variant-blocker")).toContainText(
     /weighted characters and X allows 280/,
@@ -421,23 +506,38 @@ test("long drafts split into connected X and Threads chains with per-part copy",
   await expect(
     page.getByRole("button", { name: "Open X composer" }),
   ).toBeDisabled();
+  const xSinglePreview = previewPanel(page, "X");
+  const xSingleValue = await page
+    .locator('textarea[aria-label="X"]')
+    .inputValue();
+  await expect(xSinglePreview.locator("article")).toHaveCount(1);
+  expect(await xSinglePreview.locator("article p").textContent()).toBe(
+    xPreviewText(xSingleValue),
+  );
+  await expect(
+    xSinglePreview.getByText(/^\d+ over the limit$/),
+  ).toBeVisible();
 
   await openTab(page, "X thread");
   const xParts = page.locator('textarea[aria-label^="X thread part "]');
   const xCount = await xParts.count();
   expect(xCount).toBeGreaterThanOrEqual(2);
   await expect(page.locator(".variant-blocker")).toHaveCount(0);
-  const xPreview = page.getByTestId("x-preview");
-  await expect(xPreview.locator(".pr-post")).toHaveCount(xCount);
-  await expect(xPreview.locator(".pr-chain-note")).toHaveText(
-    "Connected thread · " + xCount + " posts",
-  );
-  await expect(xPreview.locator(".pr-line")).toHaveCount(xCount - 1);
+  // One preview post per part, each fed the same string its textarea copies
+  // and publishes.
+  const xPreview = previewPanel(page, "X");
+  const xArticles = xPreview.locator("article");
+  await expect(xArticles).toHaveCount(xCount);
   for (let i = 0; i < xCount; i++) {
     const part = page.locator(".variant-part").nth(i);
     const box = part.locator(
       'textarea[aria-label="X thread part ' + (i + 1) + '"]',
     );
+    const value = await box.inputValue();
+    expect(await xArticles.nth(i).locator("p").textContent()).toBe(
+      xPreviewText(value),
+    );
+    await expect(xArticles.nth(i).getByText(/^\d+ left$/)).toBeVisible();
     await expect(box).toHaveValue(
       new RegExp("^" + (i + 1) + "/" + xCount + " "),
     );
@@ -467,12 +567,15 @@ test("long drafts split into connected X and Threads chains with per-part copy",
     "Estimated X API cost",
   );
 
-  // Editing one part keeps other parts and updates its own counter.
+  // Editing one part keeps other parts and updates only that preview post.
   const part2Box = page.locator('textarea[aria-label="X thread part 2"]');
-  await part2Box.fill("Edited second part with a new line.");
-  await expect(xPreview.locator(".pr-post").nth(1)).toContainText(
-    "Edited second part with a new line.",
+  const editedPart = "Edited second part with a new line.";
+  await part2Box.fill(editedPart);
+  expect(await xArticles.nth(1).locator("p").textContent()).toBe(editedPart);
+  expect(await xArticles.nth(0).locator("p").textContent()).toBe(
+    xPreviewText(xPart1),
   );
+  await expect(xArticles.nth(1).getByText(/^\d+ left$/)).toBeVisible();
   await expect(page.locator(".variant-status")).toHaveText("");
 
   // Threads chain.
@@ -515,17 +618,29 @@ test("long drafts split into connected X and Threads chains with per-part copy",
     page.getByText(/Posts stay connected in this order/).first(),
   ).toBeVisible();
 
-  // LinkedIn keeps one long post with the fold.
+  // LinkedIn keeps one long post, passes the whole text to the preview and
+  // folds it after three lines until "…more" is opened.
   await openTab(page, "LinkedIn");
-  const li = page.getByTestId("linkedin-preview");
-  await expect(page.locator('textarea[aria-label="LinkedIn"]')).toHaveCount(1);
-  await expect(li.locator(".pr-more")).toBeVisible();
-  await expect(li.locator(".pr-text")).not.toContainText(
-    "#SarvamYearEndHackathon",
-  );
-  await li.locator(".pr-more").click();
-  await expect(li.locator(".pr-text")).toContainText("#SarvamYearEndHackathon");
-  await expect(li.locator(".pr-more")).toHaveCount(0);
+  const li = previewPanel(page, "LinkedIn");
+  const liBox = page.locator('textarea[aria-label="LinkedIn"]');
+  await expect(liBox).toHaveCount(1);
+  const longLiValue = await liBox.inputValue();
+  const liParagraph = li.locator("article p");
+  expect(await liParagraph.textContent()).toBe(longLiValue);
+  await expect(liParagraph).toContainText("#SarvamYearEndHackathon");
+  const more = li.getByRole("button", { name: "…more" });
+  await expect(more).toBeVisible();
+  expect(
+    await liParagraph.evaluate((el) => el.scrollHeight > el.clientHeight + 1),
+  ).toBe(true);
+  await more.click();
+  await expect(more).toHaveCount(0);
+  await expect
+    .poll(() =>
+      liParagraph.evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
+    )
+    .toBe(true);
+  expect(await liParagraph.textContent()).toBe(longLiValue);
 
   // Mobile: the longest tab and chain stay inside 390px.
   await page.setViewportSize({ width: 390, height: 844 });
@@ -548,9 +663,10 @@ test("Preview as identity is saved locally and removed on clear", async ({
   await mockAccounts(page, NONE_CONFIGURED);
   await loadDraft(page, DRAFT);
 
-  const preview = page.getByTestId("linkedin-preview");
-  await expect(preview.locator(".pr-name")).toHaveText("Your name");
-  await expect(preview.locator(".pr-avatar-fallback")).toHaveText("YN");
+  const preview = previewPanel(page, "LinkedIn");
+  await expect(preview.locator("article strong")).toHaveText("Your name");
+  // Without an avatar the panel shows the first initial of the name.
+  await expect(preview.locator("article header > span")).toHaveText("Y");
 
   await page.getByText("Preview as", { exact: true }).click();
   await page.getByLabel("Preview name").fill("Meera Iyer");
@@ -558,10 +674,15 @@ test("Preview as identity is saved locally and removed on clear", async ({
   await page
     .getByLabel("Preview avatar URL")
     .fill("https://avatars.example/meera.png");
-  await expect(preview.locator(".pr-name")).toHaveText("Meera Iyer");
-  await expect(preview.locator(".pr-li-headline")).toHaveText("meera_builds");
-  // The avatar URL is attempted; when it fails to load, initials remain.
-  await expect(preview.locator(".pr-avatar-fallback")).toHaveText("MI");
+  await expect(preview.locator("article strong")).toHaveText("Meera Iyer");
+  await expect(preview.locator("article header div span").first()).toHaveText(
+    "meera_builds",
+  );
+  // A valid avatar URL is rendered as the author image from the same form.
+  await expect(preview.locator("article header > img")).toHaveAttribute(
+    "src",
+    "https://avatars.example/meera.png",
+  );
 
   const saved = await page.evaluate(() =>
     JSON.parse(localStorage.getItem("ping-preview-identity-v1") || "null"),
@@ -575,38 +696,34 @@ test("Preview as identity is saved locally and removed on clear", async ({
   // Persist across a reload, and apply to other platforms too (handle gets @).
   await loadDraft(page, DRAFT);
   await expect(
-    page.getByTestId("linkedin-preview").locator(".pr-name"),
+    previewPanel(page, "LinkedIn").locator("article strong"),
   ).toHaveText("Meera Iyer");
   await expect(page.getByLabel("Preview name")).toHaveValue("Meera Iyer");
   await openTab(page, "X");
-  await expect(page.getByTestId("x-preview").locator(".pr-name")).toHaveText(
-    "Meera Iyer",
-  );
-  await expect(page.getByTestId("x-preview").locator(".pr-handle")).toHaveText(
-    "@meera_builds",
+  const xp = previewPanel(page, "X");
+  await expect(xp.locator("article strong")).toHaveText("Meera Iyer");
+  await expect(xp.locator("article strong + span")).toHaveText(
+    "@meera_builds · now",
   );
 
   // Clear removes both the preview details and the stored value.
   await page.getByText("Preview as", { exact: true }).click();
   await page.getByRole("button", { name: "Clear preview details" }).click();
-  await expect(page.getByTestId("x-preview").locator(".pr-name")).toHaveText(
-    "Your name",
-  );
-  await expect(page.getByTestId("x-preview").locator(".pr-handle")).toHaveText(
-    "@yourhandle",
+  await expect(xp.locator("article strong")).toHaveText("Your name");
+  await expect(xp.locator("article strong + span")).toHaveText(
+    "@yourhandle · now",
   );
   expect(
     await page.evaluate(() => localStorage.getItem("ping-preview-identity-v1")),
   ).toBe(null);
   await expect(page.getByLabel("Preview name")).toHaveValue("");
 
-  // A non-http avatar is ignored.
+  // A non-http/data avatar is ignored and the initial is shown instead.
   await page.getByLabel("Preview name").fill("Meera Iyer");
   await page.getByLabel("Preview avatar URL").fill("javascript:alert(1)");
-  await expect(
-    page.getByTestId("x-preview").locator(".pr-avatar-fallback"),
-  ).toHaveText("MI");
-  await expect(page.locator(".pr-avatar")).toHaveCount(1);
+  await expect(xp.locator("article img")).toHaveCount(0);
+  await expect(xp.locator("article > div:first-child > span")).toHaveText("M");
+  await expect(xp.locator("article strong")).toHaveText("Meera Iyer");
 });
 
 test("connected X publish: confirm dialog, double-click guard, success and Radar prefill", async ({
@@ -645,10 +762,13 @@ test("connected X publish: confirm dialog, double-click guard, success and Radar
   await expect(page.locator(".social-panel")).toContainText("Asha Rao");
   await expect(page.locator(".social-panel")).toContainText("@asharao");
   await openTab(page, "X");
-  const xp = page.getByTestId("x-preview");
-  await expect(xp.locator(".pr-name")).toHaveText("Asha Rao");
-  await expect(xp.locator(".pr-handle")).toHaveText("@asharao");
-  await expect(xp.locator(".pr-avatar-fallback")).toHaveText("AR");
+  const xp = previewPanel(page, "X");
+  await expect(xp.locator("article strong")).toHaveText("Asha Rao");
+  await expect(xp.locator("article strong + span")).toHaveText(
+    "@asharao · now",
+  );
+  await expect(xp.locator("article img")).toHaveCount(0);
+  await expect(xp.locator("article > div:first-child > span")).toHaveText("A");
   await expect(page.getByTestId("x-cost")).toContainText(
     "Estimated X API cost: $0.015",
   );

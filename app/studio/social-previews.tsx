@@ -1,16 +1,13 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  Bookmark,
   Heart,
   MessageCircle,
   MoreHorizontal,
   Moon,
   Repeat2,
   Send,
-  Share,
   Sun,
-  ThumbsUp,
 } from "lucide-react";
 
 export type PreviewIdentity = {
@@ -111,13 +108,8 @@ export function HighlightedText({ text }: { text: string }) {
   return <>{nodes}</>;
 }
 
-function ActionRow({ platform }: { platform: "x" | "linkedin" | "threads" }) {
-  const icons =
-    platform === "x"
-      ? [MessageCircle, Repeat2, Heart, Bookmark, Share]
-      : platform === "linkedin"
-        ? [ThumbsUp, MessageCircle, Repeat2, Send]
-        : [Heart, MessageCircle, Repeat2, Send, MoreHorizontal];
+function ActionRow() {
+  const icons = [Heart, MessageCircle, Repeat2, Send, MoreHorizontal];
   return (
     <div className="pr-actions" aria-hidden="true" data-inactive="true">
       {icons.map((Icon, i) => (
@@ -136,7 +128,7 @@ function PreviewShell({
   onTheme,
   children,
 }: {
-  kind: "x" | "linkedin" | "threads";
+  kind: "threads";
   label: string;
   theme: Theme;
   onTheme: (theme: Theme) => void;
@@ -176,28 +168,20 @@ function PreviewShell({
 function ChainPost({
   identity,
   text,
-  platform,
-  rail,
   showLine,
-  children,
 }: {
   identity: PreviewIdentity;
   text: string;
-  platform: "x" | "threads";
-  rail: boolean;
   showLine?: boolean;
-  children?: ReactNode;
 }) {
   const name = cleanName(identity.name);
   const handle = "@" + (cleanHandle(identity.handle) || "yourhandle");
   return (
     <article className="pr-post">
-      {rail && (
-        <div className="pr-rail">
-          <Avatar identity={identity} />
-          {showLine && <span className="pr-line" />}
-        </div>
-      )}
+      <div className="pr-rail">
+        <Avatar identity={identity} />
+        {showLine && <span className="pr-line" />}
+      </div>
       <div className="pr-content">
         <div className="pr-meta">
           <b className="pr-name">{name}</b>
@@ -212,44 +196,9 @@ function ChainPost({
             <span className="pr-empty">Nothing to preview yet.</span>
           )}
         </div>
-        {children}
-        <ActionRow platform={platform} />
+        <ActionRow />
       </div>
     </article>
-  );
-}
-
-export function XPreview({
-  identity,
-  parts,
-}: {
-  identity: PreviewIdentity;
-  parts: string[];
-}) {
-  const [theme, changeTheme] = usePreviewTheme();
-  const shown = parts.length ? parts : [""];
-  const chain = shown.length > 1;
-  return (
-    <PreviewShell kind="x" label="X" theme={theme} onTheme={changeTheme}>
-      <div
-        className={chain ? "pr-chain" : ""}
-        data-chain={chain ? "true" : "false"}
-      >
-        {shown.map((part, i) => (
-          <ChainPost
-            key={i}
-            identity={identity}
-            text={part}
-            platform="x"
-            rail
-            showLine={chain && i < shown.length - 1}
-          />
-        ))}
-      </div>
-      {chain && (
-        <p className="pr-chain-note">Connected thread · {shown.length} posts</p>
-      )}
-    </PreviewShell>
   );
 }
 
@@ -279,88 +228,13 @@ export function ThreadsPreview({
             key={i}
             identity={identity}
             text={part}
-            platform="threads"
-            rail
             showLine={chain && i < shown.length - 1}
           />
         ))}
       </div>
       {chain && (
-        <p className="pr-chain-note">Connected chain · {shown.length} posts</p>
-      )}
-    </PreviewShell>
-  );
-}
-
-const LINKEDIN_FOLD_AT = 210;
-
-export function LinkedInPreview({
-  identity,
-  parts,
-}: {
-  identity: PreviewIdentity;
-  parts: string[];
-}) {
-  const [theme, changeTheme] = usePreviewTheme();
-  const text = parts.join("\n\n");
-  const [expanded, setExpanded] = useState(false);
-  useEffect(() => setExpanded(false), [text]);
-  const chars = Array.from(text);
-  const canFold = chars.length > LINKEDIN_FOLD_AT;
-  const folded = canFold && !expanded;
-  const shown = folded
-    ? chars
-        .slice(0, LINKEDIN_FOLD_AT)
-        .join("")
-        .replace(/\s+\S*$/, "")
-    : text;
-  const name = cleanName(identity.name);
-  const headline =
-    (identity.headline || "").trim() ||
-    (identity.handle || "").trim().replace(/^@+/, "") ||
-    "LinkedIn member";
-  return (
-    <PreviewShell
-      kind="linkedin"
-      label="LinkedIn"
-      theme={theme}
-      onTheme={changeTheme}
-    >
-      <article className="pr-post pr-li-post">
-        <div className="pr-rail">
-          <Avatar identity={identity} />
-        </div>
-        <div className="pr-content">
-          <div className="pr-li-head">
-            <b className="pr-name">{name}</b>
-            <span className="pr-li-headline">{headline}</span>
-            <span className="pr-time">now</span>
-          </div>
-          <div className="pr-text pr-li-text">
-            {shown.trim() ? (
-              <HighlightedText text={shown} />
-            ) : (
-              <span className="pr-empty">Nothing to preview yet.</span>
-            )}
-            {folded && (
-              <>
-                {" "}
-                <button
-                  type="button"
-                  className="pr-more"
-                  onClick={() => setExpanded(true)}
-                >
-                  …more
-                </button>
-              </>
-            )}
-          </div>
-          <ActionRow platform="linkedin" />
-        </div>
-      </article>
-      {canFold && !folded && (
         <p className="pr-chain-note">
-          LinkedIn shows “…more” after about three lines.
+          Connected chain · {shown.length} posts
         </p>
       )}
     </PreviewShell>

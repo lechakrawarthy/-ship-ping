@@ -1,0 +1,52 @@
+.panel {
+  --stage: #f3f2ef; --card: #fff; --ink: #0f1419; --muted: #536471;
+  --rule: #dfe3e6; --accent: #0a66c2; --bad: #c4111b;
+  border: 1px solid var(--rule); border-radius: 12px; overflow: hidden;
+  background: var(--card); color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+.panel[data-theme="dim"] {
+  --stage: #101820; --card: #15202b; --ink: #f7f9f9; --muted: #8b98a5;
+  --rule: #38444d; --accent: #6cb6ff; --bad: #ff7b81;
+}
+.panel[data-theme="dark"] {
+  --stage: #16181c; --card: #000; --ink: #e7e9ea; --muted: #8b9096;
+  --rule: #2f3336; --accent: #6cb6ff; --bad: #ff7b81;
+}
+.bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--rule); font-size: 14px; }
+.bar > span { margin-right: auto; }
+.group { display: flex; gap: 4px; }
+.group button { font: inherit; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--rule); background: transparent; color: inherit; cursor: pointer; }
+.group button[aria-pressed="true"] { background: var(--ink); color: var(--card); border-color: var(--ink); }
+.stage { background: var(--stage); padding: 16px 8px; }
+.desktop, .phone { margin: 0 auto; background: var(--card); border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; }
+.desktop { max-width: 556px; }
+.phone { max-width: 360px; }
+.avatar { width: 44px; height: 44px; flex: none; border-radius: 50%; object-fit: cover; display: grid; place-items: center; background: var(--muted); color: var(--card); font-weight: 700; }
+/* Scoped to the panel so the site's global `p` styles do not tint the post. */
+.panel .text { margin: 4px 0 0; color: var(--ink); font-weight: 400; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 1.4; }
+.link { color: var(--accent); }
+.meta { display: flex; flex-wrap: wrap; gap: 0 6px; font-size: 15px; }
+.meta span, .liHead div span, .count { color: var(--muted); }
+/* Explicit resets here and on .liPost/.liHead keep the site's global `article`
+   and `header` rules from turning posts into rows or adding borders. */
+.xPost { display: flex; flex-direction: row; align-items: flex-start; gap: 12px; padding: 12px 16px 0; }
+.xPost:last-child { padding-bottom: 12px; }
+.rail { display: flex; flex-direction: column; align-items: center; }
+.line { width: 2px; flex: 1; margin-top: 4px; background: var(--rule); }
+.body { flex: 1; min-width: 0; padding-bottom: 8px; }
+.actions { display: flex; justify-content: space-between; margin: 12px 0 8px; color: var(--muted); }
+.actions svg, .liActions svg { width: 18px; height: 18px; }
+.count, .over { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
+.over { color: var(--bad); font-weight: 600; }
+.ring { width: 14px; height: 14px; border-radius: 50%; background: conic-gradient(currentColor var(--deg), var(--rule) 0); mask: radial-gradient(circle, transparent 4px, #000 5px); }
+.liPost { display: block; padding: 12px 16px; }
+.liHead { display: flex; gap: 10px; border: 0; }
+.liHead div { display: flex; flex-direction: column; font-size: 14px; min-width: 0; }
+.liHead div span { font-size: 12px; }
+.liPost .text { margin-top: 12px; font-size: 14px; }
+.clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.more { display: block; margin-left: auto; border: 0; background: none; padding: 0; font: inherit; font-size: 14px; color: var(--muted); cursor: pointer; }
+.liActions { display: flex; justify-content: space-around; margin: 12px 0 8px; padding-top: 10px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 13px; font-weight: 600; }
+.liActions span { display: inline-flex; align-items: center; gap: 5px; }
+.phone .liActions span { flex-direction: column; gap: 2px; font-size: 11px; }

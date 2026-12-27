@@ -30,12 +30,8 @@ import type {
   SocialPlatform,
 } from "../../lib/social/types";
 import { AccountAvatar } from "./social-avatar";
-import {
-  LinkedInPreview,
-  ThreadsPreview,
-  XPreview,
-  type PreviewIdentity,
-} from "./social-previews";
+import PostPreviewPanel, { type PreviewAuthor } from "./PostPreviewPanel";
+import { ThreadsPreview, type PreviewIdentity } from "./social-previews";
 
 const IDENTITY_KEY = "ping-preview-identity-v1";
 const RADAR_PREFILL_KEY = "ping-radar-prefill-v1";
@@ -251,6 +247,15 @@ export function Variants({
       connected?.headline ||
       connected?.handle ||
       (tab === "LinkedIn" ? "Your headline" : "yourhandle"),
+  };
+  const previewAvatar = (identity.avatar || "").trim();
+  const previewAuthor: PreviewAuthor = {
+    name: identity.name,
+    handle: identity.handle.trim().replace(/^@+/, ""),
+    headline: identity.headline || "",
+    avatar: /^(https?:\/\/|data:image\/)/i.test(previewAvatar)
+      ? previewAvatar
+      : undefined,
   };
 
   const isThread = tab === "X thread" || tab === "Threads";
@@ -674,10 +679,14 @@ export function Variants({
           </div>
         </details>
 
-        {tab === "X" || tab === "X thread" ? (
-          <XPreview identity={identity} parts={parts} />
-        ) : tab === "LinkedIn" ? (
-          <LinkedInPreview identity={identity} parts={parts} />
+        {tab === "LinkedIn" ? (
+          <PostPreviewPanel
+            platform="linkedin"
+            posts={[parts[0] ?? ""]}
+            author={previewAuthor}
+          />
+        ) : tab === "X" || tab === "X thread" ? (
+          <PostPreviewPanel platform="x" posts={parts} author={previewAuthor} />
         ) : (
           <ThreadsPreview identity={identity} parts={parts} />
         )}
