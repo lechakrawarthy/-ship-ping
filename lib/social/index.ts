@@ -10,7 +10,7 @@ export const adapters: Record<SocialPlatform, Adapter> = {
 };
 
 export const platformLabels: Record<SocialPlatform, string> = {
-  x: "X",
+  x: "x.com",
   linkedin: "LinkedIn",
   threads: "Threads",
 };

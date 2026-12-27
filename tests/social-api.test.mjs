@@ -771,7 +771,7 @@ test("publish route blocks cross-origin, non-JSON, oversized and unconfigured re
   assert.equal(res.status, 401);
   let body = await res.json();
   assert.equal(body.reconnect, true);
-  assert.match(body.error, /Connect X/);
+  assert.match(body.error, /Connect x\.com/);
 
   // Unconfigured server, even with a session cookie.
   const cookieBeforeUnset = "ping_x=" + sessionCookie("x");
@@ -964,7 +964,7 @@ test("publish route reports reconnect on 401 and clears the stored session", asy
   const body = await res.json();
   assert.equal(body.ok, false);
   assert.equal(body.reconnect, true);
-  assert.match(body.error, /Reconnect X/);
+  assert.match(body.error, /Reconnect x\.com/);
   const cleared = findCookie(res, "ping_x");
   assert.ok(cleared);
   assert.equal(cleared.value, "");
@@ -1026,7 +1026,7 @@ test("publish route refreshes a nearly expired token before posting", async (t) 
   assert.equal(bad.status, 401);
   const badBody = await bad.json();
   assert.equal(badBody.reconnect, true);
-  assert.match(badBody.error, /Reconnect X/);
+  assert.match(badBody.error, /Reconnect x\.com/);
   assert.ok(findCookie(bad, "ping_x"));
   assert.equal(findCookie(bad, "ping_x").value, "");
   assert.equal(calls.length, 1);

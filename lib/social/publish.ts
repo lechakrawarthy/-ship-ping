@@ -47,7 +47,7 @@ export function validatePublishParts(
             (i + 1) +
             " is " +
             measured.length +
-            " weighted characters; X allows " +
+            " weighted characters; x.com allows " +
             measured.limit +
             ".",
         };
@@ -55,7 +55,7 @@ export function validatePublishParts(
         return {
           ok: false,
           status: 400,
-          error: "Part " + (i + 1) + " contains characters X rejects.",
+          error: "Part " + (i + 1) + " contains characters x.com rejects.",
         };
     } else if (platform === "threads") {
       const measured = measure("Threads", part);

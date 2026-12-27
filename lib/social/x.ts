@@ -29,7 +29,7 @@ export function authUrl(
   { state, codeChallenge, redirectUri }: AuthUrlInput,
 ) {
   if (!codeChallenge)
-    throw new ProviderError("X sign-in needs a PKCE code challenge.");
+    throw new ProviderError("x.com sign-in needs a PKCE code challenge.");
   return (
     AUTHORIZE_URL +
     "?" +
@@ -86,25 +86,25 @@ async function tokenRequest(
   } catch {
     throw new ProviderError(
       action === "connect"
-        ? "X did not respond while connecting. Try again."
-        : "X did not respond while refreshing the connection. Try again.",
+        ? "x.com did not respond while connecting. Try again."
+        : "x.com did not respond while refreshing the connection. Try again.",
     );
   }
   const data = (await res.json().catch(() => null)) as XTokenResponse | null;
   if (!res.ok || !data || typeof data.access_token !== "string") {
     if (action === "refresh" && (res.status === 400 || res.status === 401))
       throw new ProviderError(
-        "Your X connection expired. Reconnect X and try again.",
+        "Your x.com connection expired. Reconnect x.com and try again.",
         { reconnect: true, status: res.status },
       );
     const detail = cleanProviderMessage(
       data?.error_description || data?.error,
-      "X rejected the token request.",
+      "x.com rejected the token request.",
     );
     throw new ProviderError(
       action === "connect"
-        ? "X connection failed: " + detail
-        : "Could not refresh X: " + detail,
+        ? "x.com connection failed: " + detail
+        : "Could not refresh x.com: " + detail,
       { status: res.status },
     );
   }
@@ -131,7 +131,7 @@ export async function exchange(
   { code, verifier, redirectUri }: ExchangeInput,
 ): Promise<TokenSet> {
   if (!verifier)
-    throw new ProviderError("X sign-in needs a PKCE code verifier.");
+    throw new ProviderError("x.com sign-in needs a PKCE code verifier.");
   const data = await tokenRequest(
     cfg,
     {
@@ -151,7 +151,7 @@ export async function refresh(
 ): Promise<TokenSet> {
   if (!tokens.refreshToken)
     throw new ProviderError(
-      "Your X connection expired. Reconnect X and try again.",
+      "Your x.com connection expired. Reconnect x.com and try again.",
       { reconnect: true },
     );
   const data = await tokenRequest(
@@ -180,7 +180,7 @@ export async function profile(
       },
     );
   } catch {
-    throw new ProviderError("X did not respond while reading your profile.");
+    throw new ProviderError("x.com did not respond while reading your profile.");
   }
   const body = (await res.json().catch(() => null)) as {
     data?: {
@@ -200,10 +200,10 @@ export async function profile(
     typeof user.username !== "string"
   )
     throw new ProviderError(
-      "Could not read your X profile: " +
+      "Could not read your x.com profile: " +
         cleanProviderMessage(
           body?.detail || body?.title,
-          "X rejected the profile request.",
+          "x.com rejected the profile request.",
         ),
     );
   return {
@@ -267,7 +267,7 @@ async function sendPost(
     });
   } catch {
     throw new ProviderError(
-      "X did not confirm whether this post was created. Check your X account before trying again.",
+      "x.com did not confirm whether this post was created. Check your x.com account before trying again.",
       { ambiguous: true },
     );
   }
@@ -281,7 +281,7 @@ async function sendPost(
     const id = data?.data?.id;
     if (id === undefined || id === null || String(id) === "")
       throw new ProviderError(
-        "X accepted the request but did not return a post ID. Check your X account before trying again.",
+        "x.com accepted the request but did not return a post ID. Check your x.com account before trying again.",
         { ambiguous: true },
       );
     const postId = String(id);
@@ -290,23 +290,23 @@ async function sendPost(
   }
   if (res.status === 401)
     throw new ProviderError(
-      "Your X connection expired. Reconnect X and try again.",
+      "Your x.com connection expired. Reconnect x.com and try again.",
       { reconnect: true, status: 401 },
     );
-  const detail = xError(data, "X rejected the post.");
+  const detail = xError(data, "x.com rejected the post.");
   if (res.status >= 500 || res.status === 408)
     throw new ProviderError(
-      "X did not confirm whether this post was created. Check your X account before trying again.",
+      "x.com did not confirm whether this post was created. Check your x.com account before trying again.",
       { ambiguous: true, status: res.status },
     );
   if (res.status === 429)
     throw new ProviderError(
-      "X rate limit reached. Wait before trying again." +
-        (detail !== "X rejected the post." ? " " + detail : ""),
+      "x.com rate limit reached. Wait before trying again." +
+        (detail !== "x.com rejected the post." ? " " + detail : ""),
       { status: 429 },
     );
   throw new ProviderError(
-    "X rejected this post (" + res.status + "): " + detail,
+    "x.com rejected this post (" + res.status + "): " + detail,
     {
       status: res.status,
     },
@@ -325,7 +325,7 @@ export async function publish(
 
 export const xAdapter: Adapter = {
   id: "x",
-  label: "X",
+  label: "x.com",
   scopes,
   authUrl,
   exchange,

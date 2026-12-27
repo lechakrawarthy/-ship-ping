@@ -26,13 +26,13 @@ for (const width of [1366, 390]) {
     await page.getByLabel("Draft", { exact: true }).fill(draft);
     await tools.click();
     const tabs = page.locator(".variant-tabs");
-    await expect(tabs.getByRole("tab")).toHaveText(["X", "LinkedIn", "Threads"]);
+    await expect(tabs.getByRole("tab")).toHaveText(["x.com", "LinkedIn", "Threads"]);
     if (width > 820) {
       const left = await page.getByRole("heading", { name: "1. Your update" }).boundingBox();
       const right = await page.getByRole("heading", { name: "3. Review your post" }).boundingBox();
       expect(right!.x).toBeGreaterThan(left!.x);
     }
-    for (const platform of ["X", "LinkedIn", "Threads"]) {
+    for (const platform of ["x.com", "LinkedIn", "Threads"]) {
       await tabs.getByRole("tab", { name: platform, exact: true }).click();
       const preview = page.getByRole("region", { name: `${platform} preview`, exact: true });
       await expect(preview).toBeVisible();

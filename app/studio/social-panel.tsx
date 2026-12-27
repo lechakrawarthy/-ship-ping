@@ -2,15 +2,17 @@
 import { ShieldCheck } from "lucide-react";
 import type { AccountsResponse, SocialPlatform } from "../../lib/social/types";
 import { AccountAvatar } from "./social-avatar";
+import PlatformMark from "./PlatformMark";
+import { Fragment, type ReactNode } from "react";
 
 const LABELS: Record<SocialPlatform, string> = {
-  x: "X",
+  x: "x.com",
   linkedin: "LinkedIn",
   threads: "Threads",
 };
 
 const HELP: Record<SocialPlatform, string> = {
-  x: "X OAuth 2.0 with PKCE. Scopes: tweet.read, tweet.write, users.read, offline.access.",
+  x: "x.com OAuth 2.0 with PKCE. Scopes: tweet.read, tweet.write, users.read, offline.access.",
   linkedin:
     "LinkedIn OAuth 2.0. Scopes: openid, profile, w_member_social. Posts to your personal profile only.",
   threads:
@@ -28,6 +30,7 @@ export function SocialPanel({
   busyPlatform,
   onDisconnect,
   onDismissNotice,
+  linkedinCard,
 }: {
   accounts: AccountsResponse["accounts"] | null;
   accountsError: boolean;
@@ -35,6 +38,7 @@ export function SocialPanel({
   busyPlatform: SocialPlatform | null;
   onDisconnect: (platform: SocialPlatform) => void | Promise<void>;
   onDismissNotice: () => void;
+  linkedinCard: ReactNode;
 }) {
   return (
     <section className="social-panel" aria-labelledby="social-title">
@@ -69,6 +73,7 @@ export function SocialPanel({
 
       <div className="social-grid">
         {ORDER.map((id) => {
+          if (id === "linkedin") return <Fragment key={id}>{linkedinCard}</Fragment>;
           const label = LABELS[id];
           const status = accounts?.[id];
           const account = status?.account ?? null;
@@ -77,7 +82,7 @@ export function SocialPanel({
           return (
             <div className="social-card" key={id} data-platform={id}>
               <div className="social-card-top">
-                <strong>{label}</strong>
+                <strong className="social-card-brand"><PlatformMark platform={id} /> {label}</strong>
                 {account ? (
                   <span className="chip online">Connected</span>
                 ) : accountsError && !status ? (
@@ -98,7 +103,7 @@ export function SocialPanel({
                       size={36}
                     />
                     <div className="social-account-text">
-                      <b>{account.name}</b>
+                      <b>Connected as {account.name}</b>
                       <small>
                         {account.handle
                           ? "@" + account.handle.replace(/^@/, "")

@@ -539,7 +539,7 @@ test("X refresh keeps the old refresh token and asks to reconnect on expiry", as
   await assert.rejects(
     x.refresh({ clientId: "id" }, storedSession()),
     (error) =>
-      error.reconnect === false && /Could not refresh X/.test(error.message),
+      error.reconnect === false && /Could not refresh x\.com/.test(error.message),
   );
   mode = "throw";
   await assert.rejects(
@@ -556,7 +556,7 @@ test("X refresh keeps the old refresh token and asks to reconnect on expiry", as
     ),
     (error) =>
       error.reconnect === false &&
-      error.message === "X connection failed: bad code",
+      error.message === "x.com connection failed: bad code",
   );
   mode = "throw";
   await assert.rejects(
@@ -603,7 +603,7 @@ test("X profile maps the authenticated user and never leaks token errors", async
   );
   await assert.rejects(
     x.profile({ clientId: "id" }, { accessToken: "bad" }),
-    /Could not read your X profile/,
+    /Could not read your x\.com profile/,
   );
 });
 
@@ -689,7 +689,7 @@ test("X publish failures distinguish clear rejection, ambiguity and expired auth
   assert.equal(rejected.posted.length, 1);
   assert.match(
     rejected.error,
-    /X rejected this post \(400\): Duplicate content/,
+    /x\.com rejected this post \(400\): Duplicate content/,
   );
 
   // 5xx on part one: outcome unclear, never resumable automatically.
@@ -716,7 +716,7 @@ test("X publish failures distinguish clear rejection, ambiguity and expired auth
   const expired = await x.publish({ clientId: "id" }, tokens, input);
   assert.equal(expired.reconnect, true);
   assert.equal(expired.unclearAt, undefined);
-  assert.match(expired.error, /Reconnect X/);
+  assert.match(expired.error, /Reconnect x\.com/);
 
   // 429 is a clear rejection with a wait hint.
   replies = [jsonResponse({ detail: "Too Many Requests" }, 429)];

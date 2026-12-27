@@ -429,6 +429,9 @@
   gap: 8px;
 }
 .social-card-top strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   font: 700 16px var(--title);
   letter-spacing: -0.01em;
 }
@@ -1239,4 +1242,17 @@
   .confirm-actions .btn {
     flex: 1 1 auto;
   }
+}
+
+.linkedin-publish {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.linkedin-publish .variant-actions {
+  margin: 0;
+}
+.linkedin-publish .publish-result {
+  margin: 0;
 }

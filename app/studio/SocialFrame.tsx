@@ -61,7 +61,7 @@ function NavItems({ platform }: { platform: Platform }) {
 
 function SearchBox({ platform }: { platform: Platform }) {
   return <div className={s.search}><Search size={16} />
-    <span>{platform === "x" ? "Search X" : "Search"}</span>
+    <span>{platform === "x" ? "Search x.com" : "Search"}</span>
   </div>;
 }
 

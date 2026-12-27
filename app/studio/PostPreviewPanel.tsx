@@ -273,7 +273,7 @@ export default function PostPreviewPanel({ platform, posts, author, connected = 
   useEffect(() => {
     if (expanded && dialog.current && !dialog.current.open) dialog.current.showModal();
   }, [expanded]);
-  const label = platform === "linkedin" ? "LinkedIn" : platform === "threads" ? "Threads" : "X";
+  const label = platform === "linkedin" ? "LinkedIn" : platform === "threads" ? "Threads" : "x.com";
   const themeClass = platform === "linkedin" ? s.liPanel : platform === "threads" ? s.threadsPanel : s.xPanel;
   const canvas = (
     <SocialFrame platform={platform} author={author} mobile={device === "phone"} parts={posts.length}>

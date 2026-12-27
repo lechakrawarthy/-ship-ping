@@ -34,6 +34,8 @@ import { AccountAvatar } from "./social-avatar";
 import PostPreviewPanel, { type PreviewAuthor } from "./PostPreviewPanel";
 import PlatformMark from "./PlatformMark";
 import type { PreviewIdentity } from "./social-previews";
+import type { LinkedInDisplay, LinkedInStatus } from "./linkedin-connect";
+import LinkedInPublish from "./linkedin-publish";
 
 const IDENTITY_KEY = "ping-preview-identity-v1";
 const RADAR_PREFILL_KEY = "ping-radar-prefill-v1";
@@ -79,9 +81,16 @@ const SOCIAL_ID: Record<Platform, SocialPlatform> = {
 };
 const PLATFORM_LABEL: Record<SocialPlatform, string> = {
   linkedin: "LinkedIn",
-  x: "X",
+  x: "x.com",
   threads: "Threads",
 };
+const TAB_LABEL: Record<Platform, string> = {
+  LinkedIn: "LinkedIn",
+  X: "x.com",
+  "X thread": "x.com thread",
+  Threads: "Threads",
+};
+const tabLabel = (tab: Platform) => TAB_LABEL[tab];
 
 function safeUrl(value: string) {
   return /^https?:\/\//i.test(value) ? value : "";
@@ -92,7 +101,7 @@ function countLabel(tab: Platform, m: Measure) {
   if (m.length > m.limit)
     return m.length + "/" + m.limit + unit + " · over limit";
   if (m.invalidCharacters)
-    return m.length + "/" + m.limit + unit + " · X may reject this text";
+    return m.length + "/" + m.limit + unit + " · x.com may reject this text";
   return m.length + "/" + m.limit + unit;
 }
 
@@ -117,8 +126,8 @@ function CostNote({ parts }: { parts: string[] }) {
         " without at $0.015)";
   return (
     <p className="cost-note" data-testid="x-cost">
-      <strong>Estimated X API cost: {formatUsd(cost.total)}</strong> —{" "}
-      {detail}. Pay-per-use rates checked {X_PRICING.checked}; X can change
+      <strong>Estimated x.com API cost: {formatUsd(cost.total)}</strong> —{" "}
+      {detail}. Pay-per-use rates checked {X_PRICING.checked}; x.com can change
       prices.{" "}
       <a href={X_PRICING.source} target="_blank" rel="noreferrer">
         Rates ↗
@@ -146,6 +155,10 @@ function postedFrom(value: unknown): PostedPart[] {
 export function Variants({
   text,
   accounts,
+  linkedInDisplay,
+  linkedInStatus,
+  linkedInError,
+  onLinkedInRefresh,
   accountsError,
   allowPublish,
   onAccountsChanged,
@@ -153,6 +166,10 @@ export function Variants({
 }: {
   text: string;
   accounts: AccountsResponse["accounts"] | null;
+  linkedInDisplay: LinkedInDisplay | null;
+  linkedInStatus: LinkedInStatus | null;
+  linkedInError: boolean;
+  onLinkedInRefresh: () => unknown;
   accountsError: boolean;
   allowPublish: boolean;
   onAccountsChanged: () => unknown;
@@ -241,8 +258,12 @@ export function Variants({
 
   const socialId = SOCIAL_ID[tab];
   const platformLabel = PLATFORM_LABEL[socialId];
-  const connected = accounts?.[socialId]?.account ?? null;
-  const configured = accounts?.[socialId]?.configured ?? false;
+  // LinkedIn uses its own connection card and LinkedInPublish component below,
+  // so the legacy generic LinkedIn session is ignored here. x.com and Threads
+  // keep using the generic connection and publish flow.
+  const legacyLinkedIn = tab === "LinkedIn";
+  const connected = legacyLinkedIn ? null : (accounts?.[socialId]?.account ?? null);
+  const configured = legacyLinkedIn ? false : (accounts?.[socialId]?.configured ?? false);
   const savedTabResult = results[tab];
 
   const identity: PreviewIdentity = {
@@ -257,11 +278,17 @@ export function Variants({
       connected?.headline ||
       (tab === "LinkedIn" ? "Your headline" : ""),
   };
-  const previewAvatar = (identity.avatar || "").trim();
+  const previewIdentity = tab === "LinkedIn" && linkedInDisplay ? {
+    ...identity,
+    name: linkedInDisplay.name,
+    avatar: linkedInDisplay.avatar || "",
+    headline: linkedInDisplay.headline || "Your headline",
+  } : identity;
+  const previewAvatar = (previewIdentity.avatar || "").trim();
   const previewAuthor: PreviewAuthor = {
-    name: identity.name,
-    handle: identity.handle.trim().replace(/^@+/, ""),
-    headline: identity.headline || "",
+    name: previewIdentity.name,
+    handle: previewIdentity.handle.trim().replace(/^@+/, ""),
+    headline: previewIdentity.headline || "",
     avatar: /^(https?:\/\/|data:image\/)/i.test(previewAvatar)
       ? previewAvatar
       : undefined,
@@ -384,7 +411,7 @@ export function Variants({
       text:
         tab === "Threads"
           ? "Opened the Threads composer. Review the post there before sending."
-          : "Opened the X composer. Review the post there before sending.",
+          : "Opened the x.com composer. Review the post there before sending.",
     });
   }
 
@@ -583,22 +610,23 @@ export function Variants({
         blockingMessage =
           "This post is " +
           first.length +
-          " weighted characters and X allows " +
+          " weighted characters and x.com allows " +
           first.limit +
-          ". Shorten it or use the X thread tab.";
+          ". Shorten it or use the x.com thread tab.";
       else if (tab === "X thread")
         blockingMessage =
-          "Every part must fit X's " + first.limit + " weighted-character limit.";
+          "Every part must fit x.com's " + first.limit + " weighted-character limit.";
       else
         blockingMessage =
           "Every part must fit Threads' " + first.limit + " character limit.";
     } else {
-      blockingMessage = "X may reject some characters in this post.";
+      blockingMessage = "x.com may reject some characters in this post.";
     }
   }
 
   const activeStatus = status[tab];
-  const canPublishNow = allowPublish && !!connected && !blocked;
+  const canPublishNow = allowPublish && !legacyLinkedIn && !!connected && !blocked;
+  const linkedInText = parts[0] ?? "";
 
   return (
     <div className="variants">
@@ -615,7 +643,7 @@ export function Variants({
             onClick={() => setTab(p)}
             onKeyDown={(event) => onTabKey(event, index)}
           >
-            <PlatformMark platform={p === "LinkedIn" ? "linkedin" : p === "Threads" ? "threads" : "x"} />{" "}{p}
+            <PlatformMark platform={p === "LinkedIn" ? "linkedin" : p === "Threads" ? "threads" : "x"} />{" "}{tabLabel(p)}
           </button>
         ))}
       </div>
@@ -629,9 +657,18 @@ export function Variants({
           platform={tab === "LinkedIn" ? "linkedin" : tab === "Threads" ? "threads" : "x"}
           posts={parts}
           author={previewAuthor}
-          connected={!!connected && allowPublish}
+          connected={!!(connected || (tab === "LinkedIn" && linkedInDisplay)) && allowPublish}
         />
       </div>
+      {tab === "LinkedIn" && allowPublish && !blocked && parts.length === 1 && (
+        <LinkedInPublish
+          key={linkedInText}
+          text={linkedInText}
+          status={linkedInStatus}
+          statusError={linkedInError}
+          onRefresh={onLinkedInRefresh}
+        />
+      )}
       {toolsSlot && createPortal(
         <section className="panel draft-tools">
           <details>
@@ -641,12 +678,12 @@ export function Variants({
               {markdown}
             </div>
             <div className="variant-panel">
-              <h4>{tab === "X thread" ? "X thread" : tab} draft</h4>
+              <h4>{tabLabel(tab)} draft</h4>
               {(tab === "X" || tab === "X thread") && (
                 <label className="thread-option">
                   <input type="checkbox" checked={tab === "X thread"}
                     onChange={(event) => setTab(event.target.checked ? "X thread" : "X")} />
-                  Split into an X thread
+                  Split into an x.com thread
                 </label>
               )}
         <details className="preview-as">
@@ -723,7 +760,7 @@ export function Variants({
                   </div>
                 )}
                 <textarea
-                  aria-label={tab + label}
+                  aria-label={tabLabel(tab) + label}
                   rows={parts.length > 1 ? 4 : tab === "LinkedIn" ? 9 : 6}
                   value={part}
                   spellCheck
@@ -737,7 +774,7 @@ export function Variants({
                     <span className="variant-hint">
                       {tab === "LinkedIn"
                         ? "Plain text with source links."
-                        : "Commit links stay in. Counts use X's weighted rules."}
+                        : "Commit links stay in. Counts use x.com's weighted rules."}
                     </span>
                   </div>
                 )}
@@ -774,7 +811,7 @@ export function Variants({
                 className="btn"
                 disabled={blocked}
                 onClick={() =>
-                  copyText(parts[0], "Copied " + tab + " text.")
+                  copyText(parts[0], "Copied " + tabLabel(tab) + " text.")
                 }
               >
                 <Copy size={15} /> Copy text
@@ -786,8 +823,7 @@ export function Variants({
               disabled={blocked}
               onClick={openComposer}
             >
-              <ExternalLink size={15} /> Open in{" "}
-              {tab === "LinkedIn" ? "LinkedIn" : tab === "Threads" ? "Threads" : "X"}{isChain ? " (part 1)" : ""}
+              <ExternalLink size={15} /> Open in {tabLabel(tab)}{isChain ? " (part 1)" : ""}
             </button>
             {canPublishNow && (
               <button
@@ -803,9 +839,9 @@ export function Variants({
 
           {isChain && (
             <p className="variant-hint">
-              {tab === "X thread" ? "X's" : "Threads'"} composer opens with part 1
-              only. Paste each later part as a connected reply there, or publish
-              the whole chain here.
+              {tab === "X thread" ? "x.com's" : "Threads'"} composer opens with
+              part 1 only. Paste each later part as a connected reply there, or
+              publish the whole chain here.
             </p>
           )}
 
@@ -834,7 +870,7 @@ export function Variants({
               Sample drafts stay in the sample. Leave the sample to publish
               directly from here; copy or open a composer in the meantime.
             </p>
-          ) : accounts === null ? (
+          ) : tab === "LinkedIn" ? null : accounts === null ? (
             <p className="variant-hint">
               {accountsError
                 ? "Could not check social connections. Reload the page to try again."

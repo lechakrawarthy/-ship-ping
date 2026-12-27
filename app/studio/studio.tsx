@@ -4,6 +4,10 @@ import { provider } from "./provider";
 import { Narrator } from "./narrator";
 import { Variants } from "./variants";
 import { SocialPanel, type SocialNotice } from "./social-panel";
+import LinkedInConnect, {
+  type LinkedInDisplay,
+  type LinkedInStatus,
+} from "./linkedin-connect";
 import type {
   AccountsResponse,
   SocialPlatform,
@@ -31,7 +35,7 @@ const first = {
   url: "https://github.com/lechakrawarthy/-ship-ping/commit/c77df2b",
 };
 const SOCIAL_LABEL: Record<SocialPlatform, string> = {
-  x: "X",
+  x: "x.com",
   linkedin: "LinkedIn",
   threads: "Threads",
 };
@@ -129,6 +133,35 @@ export default function Studio({
       return null;
     }
   }
+  const [linkedInStatus, setLinkedInStatus] = useState<LinkedInStatus | null>(
+    null,
+  );
+  const [linkedInError, setLinkedInError] = useState(false);
+  const linkedInDisplay: LinkedInDisplay | null =
+    !demo && linkedInStatus?.connected && linkedInStatus.name
+      ? {
+          name: linkedInStatus.name,
+          avatar:
+            linkedInStatus.avatar || linkedInStatus.picture || undefined,
+          headline: linkedInStatus.headline || undefined,
+        }
+      : null;
+  async function loadLinkedInStatus() {
+    if (demo) return;
+    try {
+      const res = await fetch("/api/auth/linkedin/status", {
+        cache: "no-store",
+      });
+      if (!res.ok) throw Error("Could not read LinkedIn status.");
+      const data = (await res.json()) as LinkedInStatus;
+      if (!data || typeof data !== "object")
+        throw Error("Unexpected LinkedIn status response.");
+      setLinkedInStatus(data);
+      setLinkedInError(false);
+    } catch {
+      setLinkedInError(true);
+    }
+  }
   async function disconnectSocial(platform: SocialPlatform) {
     if (disconnecting) return;
     setDisconnecting(platform);
@@ -154,7 +187,7 @@ export default function Studio({
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      await loadAccounts();
+      await Promise.all([loadAccounts(), loadLinkedInStatus()]);
       if (cancelled) return;
       try {
         const params = new URLSearchParams(window.location.search);
@@ -382,6 +415,27 @@ export default function Studio({
         busyPlatform={disconnecting}
         onDisconnect={disconnectSocial}
         onDismissNotice={() => setSocialNotice(null)}
+        linkedinCard={
+          !demo ? (
+            <LinkedInConnect
+              status={linkedInStatus}
+              statusError={linkedInError}
+              onRefresh={loadLinkedInStatus}
+              onDisconnect={() => setSocialNotice(null)}
+              onDisconnected={() =>
+                setSocialNotice({
+                  kind: "ok",
+                  text: "LinkedIn disconnected on this browser.",
+                })
+              }
+            />
+          ) : (
+            <div className="social-card" data-platform="linkedin">
+              <strong>LinkedIn</strong>
+              <p>Sample account</p>
+            </div>
+          )
+        }
       />
       <div className="panels">
         <section className="panel">
@@ -520,7 +574,11 @@ export default function Studio({
           <Variants
             text={draft}
             accounts={accounts}
+            linkedInDisplay={linkedInDisplay}
             accountsError={accountsError}
+            linkedInStatus={linkedInStatus}
+            linkedInError={linkedInError}
+            onLinkedInRefresh={loadLinkedInStatus}
             allowPublish={!demo}
             onAccountsChanged={() => loadAccounts(true)}
             markdown={<>
