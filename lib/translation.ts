@@ -32,6 +32,10 @@ export async function translateDraft(
   run: (s: string) => Promise<string>,
 ) {
   const parts = segments(draft);
+  if (parts.some((p, i) => i % 2 === 0 && /[\u0900-\u0dff]/u.test(p.s)))
+    throw Error(
+      "Mayura needs an English source. Restore English or paste the original English draft.",
+    );
   const prose = parts.filter((p) => p.translate);
   if (!prose.length || prose.length > 8 || prose.some((p) => p.s.length > 1000))
     throw Error(
