@@ -17,6 +17,19 @@ export function draftBody(note: string, subjects: string[]) {
     ],
   });
 }
+export function dictateBody(clip: Blob) {
+  const form = new FormData();
+  form.set("file", clip, "update.wav");
+  form.set(
+    "vocabulary",
+    JSON.stringify(
+      ["GitHub", "TypeScript", "Next.js", "Sarvam", "Bulbul", "Saaras"].map(
+        (word) => ({ word }),
+      ),
+    ),
+  );
+  return form;
+}
 export function speechBody(clip: Blob) {
   const form = new FormData();
   form.set("file", clip, "note.wav");

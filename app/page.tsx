@@ -65,6 +65,12 @@ export default function Home() {
           />
         </div>
       </section>
+      <div className="wrap">
+        <Link className="tour" href="/demo">
+          <Play size={18} /> Watch 15 seconds in English or Telugu ? Try the
+          evidence check <ArrowRight size={18} />
+        </Link>
+      </div>
       <section id="how">
         <div className="wrap">
           <h2>

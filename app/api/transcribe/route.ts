@@ -1,4 +1,4 @@
-import { speechBody } from "../../../lib/requests.ts";
+import { dictateBody, speechBody } from "../../../lib/requests.ts";
 import { gate, error, sarvam } from "../../../lib/sarvam.ts";
 export async function POST(req: Request) {
   const denied = gate(req);
@@ -19,8 +19,10 @@ export async function POST(req: Request) {
     buf.readUInt16LE(34) !== 16
   )
     return error("Invalid recording.");
-  const form = speechBody(
+  const dictate = new URL(req.url).searchParams.get("mode") === "dictate";
+  const form = (dictate ? dictateBody : speechBody)(
     new Blob([new Uint8Array(buf)], { type: "audio/wav" }),
   );
+  if (dictate) return sarvam("v2/dictate", form, (d) => d.text);
   return sarvam("speech-to-text", form, (d) => d.transcript);
 }
