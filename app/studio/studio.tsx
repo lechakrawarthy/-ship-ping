@@ -26,6 +26,7 @@ import {
 import Recorder from "./recorder";
 import { context, type Evidence } from "../../lib/evidence";
 import { Change, format, secret, checkTags } from "../../lib/ping";
+import { InterviewPanel } from "./interview-panel";
 import { interview } from "../../lib/interview";
 import { NoteImport } from "./screenshot";
 import { Review } from "./review";
@@ -340,6 +341,10 @@ export default function Studio({
                 append={(s) => write((n) => [n, s].filter(Boolean).join("\n"))}
               />
             )}
+            <InterviewPanel
+              space={3000 - note.length - (note ? 1 : 0)}
+              append={(s) => write((n) => [n, s].filter(Boolean).join("\n"))}
+            />
             <NoteImport
               interview
               read={interview}
