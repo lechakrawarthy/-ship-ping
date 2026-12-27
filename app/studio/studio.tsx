@@ -512,17 +512,24 @@ export default function Studio({
             </button>
           </fieldset>
         </section>
-        <section className="panel editor">
+      <section className="panel editor">
           <h3>
             <SquarePen />
             3. Review your post
           </h3>
+          <Variants
+            text={draft}
+            accounts={accounts}
+            accountsError={accountsError}
+            allowPublish={!demo}
+            onAccountsChanged={() => loadAccounts(true)}
+            markdown={<>
           <div className="row switch">
             <button aria-pressed={!preview} onClick={() => showPreview(false)}>
-              Markdown
+              Edit
             </button>
             <button aria-pressed={preview} onClick={() => showPreview(true)}>
-              Preview
+              Rendered preview
             </button>
             <small>{draft.length} chars</small>
           </div>
@@ -600,15 +607,6 @@ export default function Studio({
           {live && draft && !unsafe && (
             <Narrator key={draft} text={draft} speak={ai.narrate} />
           )}
-          {draft.trim() && !unsafe && !issues.length && (
-            <Variants
-              text={draft}
-              accounts={accounts}
-              accountsError={accountsError}
-              allowPublish={!demo}
-              onAccountsChanged={() => loadAccounts(true)}
-            />
-          )}
           {unsafe ? (
             <p role="alert">
               Remove possible credentials from your note or draft.
@@ -652,9 +650,11 @@ export default function Studio({
           <a href="https://dev.to/new" target="_blank" rel="noreferrer">
             Open DEV editor ↗
           </a>
-        </section>
+            </>}
+          />
+      </section>
       </div>
-      <div className="post-preview-slot" id="post-preview-slot" />
+      <div id="draft-tools-slot" />
     </main>
   );
 }

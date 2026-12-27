@@ -1,4 +1,5 @@
 import twitter from "twitter-text";
+import { fromMarkdown } from "mdast-util-from-markdown";
 import { required } from "./ping.ts";
 
 export const platforms = ["LinkedIn", "X", "X thread", "Threads"] as const;
@@ -91,12 +92,57 @@ export function measure(platform: Platform, text: string): Measure {
   return xMeasure(text);
 }
 
+type MarkdownNode = {
+  type: string;
+  value?: string;
+  url?: string;
+  alt?: string | null;
+  identifier?: string;
+  children?: MarkdownNode[];
+};
+
+/** Render Markdown as plain text while retaining link destinations. */
 function plainText(text: string) {
-  return text
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, "$1 $2")
-    .replace(/^#+\s+/gm, "")
-    .replace(/\*\*|`/g, "")
-    .trim();
+  const root = fromMarkdown(text);
+  const definitions = new Map<string, string>();
+  for (const node of root.children) {
+    if (node.type === "definition") definitions.set(node.identifier, node.url);
+  }
+  function render(node: MarkdownNode): string {
+    const children = node.children ?? [];
+    const inline = () => children.map(render).join("");
+    switch (node.type) {
+      case "root":
+      case "blockquote":
+        return children.map(render).filter(Boolean).join("\n\n");
+      case "list":
+        return children.map((child) => "- " + render(child)).join("\n");
+      case "listItem":
+        return children.map(render).filter(Boolean).join("\n");
+      case "link":
+      case "linkReference": {
+        const label = inline();
+        const url = node.url ?? definitions.get(node.identifier ?? "");
+        return url && label !== url ? [label, url].filter(Boolean).join(" ") : label;
+      }
+      case "image":
+      case "imageReference":
+        return node.alt ?? "";
+      case "definition":
+      case "html":
+      case "thematicBreak":
+        return "";
+      case "break":
+        return "\n";
+      case "text":
+      case "inlineCode":
+      case "code":
+        return node.value ?? "";
+      default:
+        return inline();
+    }
+  }
+  return render(root).trim();
 }
 
 function takeRequiredTags(plain: string) {

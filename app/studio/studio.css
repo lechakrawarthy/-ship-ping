@@ -37,8 +37,9 @@
 }
 .panels {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 24px;
+  align-items: stretch;
 }
 .panel {
   min-width: 0;
@@ -51,8 +52,46 @@
   background: #fffef9;
   padding: 28px;
 }
-.panel:last-child {
+.panel.editor {
   background: #f3f0ff;
+  margin-top: 0;
+}
+.draft-tools {
+  margin-top: 24px;
+  background: #f3f0ff;
+}
+.draft-tools > details > summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.draft-tools > details[open] > .markdown-panel,
+.draft-tools > details[open] > .variant-panel {
+  margin-top: 20px;
+}
+.thread-option {
+  font-size: 14px;
+}
+.markdown-panel,
+.platform-preview {
+  min-width: 0;
+}
+.markdown-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.platform-preview {
+  margin-top: 4px;
+  display: flex;
+  flex: 1;
+}
+.platform-preview > section {
+  width: 100%;
+}
+.panel.editor > .variants {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
 }
 .studio fieldset {
   border: 0;

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
@@ -32,14 +32,15 @@ import type {
 } from "../../lib/social/types";
 import { AccountAvatar } from "./social-avatar";
 import PostPreviewPanel, { type PreviewAuthor } from "./PostPreviewPanel";
-import { ThreadsPreview, type PreviewIdentity } from "./social-previews";
+import PlatformMark from "./PlatformMark";
+import type { PreviewIdentity } from "./social-previews";
 
 const IDENTITY_KEY = "ping-preview-identity-v1";
 const RADAR_PREFILL_KEY = "ping-radar-prefill-v1";
 
 type StatusKind = "ok" | "error" | "info";
 type Status = { kind: StatusKind; text: string };
-type SavedIdentity = { name: string; handle: string; avatar: string };
+type SavedIdentity = { name: string; handle: string; headline: string; avatar: string };
 
 type ConfirmTarget = {
   tab: Platform;
@@ -148,14 +149,17 @@ export function Variants({
   accountsError,
   allowPublish,
   onAccountsChanged,
+  markdown,
 }: {
   text: string;
   accounts: AccountsResponse["accounts"] | null;
   accountsError: boolean;
   allowPublish: boolean;
   onAccountsChanged: () => unknown;
+  markdown: ReactNode;
 }) {
-  const [tab, selectTab] = useState<Platform>("LinkedIn");
+  const [tab, selectTab] = useState<Platform>("X");
+  const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null);
   const [sourceText, setSourceText] = useState(text);
   const [edited, setEdited] = useState<Partial<Record<Platform, string[]>>>({});
   const [status, setStatus] = useState<Partial<Record<Platform, Status>>>({});
@@ -163,14 +167,11 @@ export function Variants({
   const [savedIdentity, setSavedIdentity] = useState<SavedIdentity | null>(null);
   const [confirming, setConfirming] = useState<ConfirmTarget | null>(null);
   const [publishing, setPublishing] = useState(false);
-  const [previewSlot, setPreviewSlot] = useState<HTMLElement | null>(null);
   const inFlight = useRef(false);
   const confirmButton = useRef<HTMLButtonElement>(null);
 
-  // The preview lives full width below the editor/review cards, outside the
-  // narrow "Review your post" panel, so render it through a portal.
   useEffect(() => {
-    setPreviewSlot(document.getElementById("post-preview-slot"));
+    setToolsSlot(document.getElementById("draft-tools-slot"));
   }, []);
 
   // Editing the source draft resets every variant edit and any stale status.
@@ -199,9 +200,10 @@ export function Variants({
       const next: SavedIdentity = {
         name: typeof data.name === "string" ? data.name : "",
         handle: typeof data.handle === "string" ? data.handle : "",
+        headline: typeof data.headline === "string" ? data.headline : "",
         avatar: typeof data.avatar === "string" ? data.avatar : "",
       };
-      if (next.name || next.handle || next.avatar) setSavedIdentity(next);
+      if (next.name || next.handle || next.headline || next.avatar) setSavedIdentity(next);
     } catch {
       // Preview identity is optional; previews still work without storage.
     }
@@ -248,13 +250,12 @@ export function Variants({
     handle:
       savedIdentity?.handle.trim() ||
       connected?.handle ||
-      (tab === "LinkedIn" ? "Your headline" : "yourhandle"),
+      "yourhandle",
     avatar: savedIdentity?.avatar.trim() || connected?.avatar || "",
     headline:
-      savedIdentity?.handle.trim() ||
+      savedIdentity?.headline.trim() ||
       connected?.headline ||
-      connected?.handle ||
-      (tab === "LinkedIn" ? "Your headline" : "yourhandle"),
+      (tab === "LinkedIn" ? "Your headline" : ""),
   };
   const previewAvatar = (identity.avatar || "").trim();
   const previewAuthor: PreviewAuthor = {
@@ -274,16 +275,17 @@ export function Variants({
   }
 
   function onTabKey(event: React.KeyboardEvent, index: number) {
+    const views = ["X", "LinkedIn", "Threads"] as const;
     let nextIndex = -1;
     if (event.key === "ArrowRight")
-      nextIndex = (index + 1) % platforms.length;
+      nextIndex = (index + 1) % views.length;
     else if (event.key === "ArrowLeft")
-      nextIndex = (index - 1 + platforms.length) % platforms.length;
+      nextIndex = (index - 1 + views.length) % views.length;
     else if (event.key === "Home") nextIndex = 0;
-    else if (event.key === "End") nextIndex = platforms.length - 1;
+    else if (event.key === "End") nextIndex = views.length - 1;
     if (nextIndex < 0) return;
     event.preventDefault();
-    const next = platforms[nextIndex];
+    const next = views[nextIndex];
     setTab(next);
     document.getElementById("variant-tab-" + SLUG[next])?.focus();
   }
@@ -304,10 +306,11 @@ export function Variants({
     const next: SavedIdentity = {
       name: savedIdentity?.name ?? "",
       handle: savedIdentity?.handle ?? "",
+      headline: savedIdentity?.headline ?? "",
       avatar: savedIdentity?.avatar ?? "",
       [field]: value,
     };
-    if (!next.name && !next.handle && !next.avatar) {
+    if (!next.name && !next.handle && !next.headline && !next.avatar) {
       setSavedIdentity(null);
       try {
         localStorage.removeItem(IDENTITY_KEY);
@@ -599,42 +602,53 @@ export function Variants({
 
   return (
     <div className="variants">
-      <div className="variants-head">
-        <h4>Adapt for each network</h4>
-        <p>
-          Edit any version. Previews use approximate styling and show how the
-          post should look; they are not screenshots.
-        </p>
-      </div>
-
-      <div
-        className="row switch variant-tabs"
-        role="tablist"
-        aria-label="Post variants"
-      >
-        {platforms.map((p, index) => (
+      <div className="row switch variant-tabs" role="tablist" aria-label="Social preview">
+        {(["X", "LinkedIn", "Threads"] as const).map((p, index) => (
           <button
             key={p}
             type="button"
             role="tab"
             id={"variant-tab-" + SLUG[p]}
-            aria-selected={p === tab}
+            aria-selected={p === (tab === "X thread" ? "X" : tab)}
             aria-controls={"variant-panel-" + SLUG[p]}
-            tabIndex={p === tab ? 0 : -1}
+            tabIndex={p === (tab === "X thread" ? "X" : tab) ? 0 : -1}
             onClick={() => setTab(p)}
             onKeyDown={(event) => onTabKey(event, index)}
           >
-            {p}
+            <PlatformMark platform={p === "LinkedIn" ? "linkedin" : p === "Threads" ? "threads" : "x"} />{" "}{p}
           </button>
         ))}
       </div>
-
       <div
-        className="variant-panel"
+        className="platform-preview"
         role="tabpanel"
-        id={"variant-panel-" + SLUG[tab]}
-        aria-labelledby={"variant-tab-" + SLUG[tab]}
+        id={"variant-panel-" + SLUG[tab === "X thread" ? "X" : tab]}
+        aria-labelledby={"variant-tab-" + SLUG[tab === "X thread" ? "X" : tab]}
       >
+        <PostPreviewPanel
+          platform={tab === "LinkedIn" ? "linkedin" : tab === "Threads" ? "threads" : "x"}
+          posts={parts}
+          author={previewAuthor}
+          connected={!!connected && allowPublish}
+        />
+      </div>
+      {toolsSlot && createPortal(
+        <section className="panel draft-tools">
+          <details>
+            <summary>Edit draft and copy</summary>
+            <div className="markdown-panel">
+              <h4>Markdown draft</h4>
+              {markdown}
+            </div>
+            <div className="variant-panel">
+              <h4>{tab === "X thread" ? "X thread" : tab} draft</h4>
+              {(tab === "X" || tab === "X thread") && (
+                <label className="thread-option">
+                  <input type="checkbox" checked={tab === "X thread"}
+                    onChange={(event) => setTab(event.target.checked ? "X thread" : "X")} />
+                  Split into an X thread
+                </label>
+              )}
         <details className="preview-as">
           <summary>Preview as</summary>
           <div className="preview-as-grid">
@@ -653,12 +667,19 @@ export function Variants({
               <input
                 type="text"
                 value={savedIdentity?.handle ?? ""}
-                placeholder={
-                  connected?.handle ||
-                  (tab === "LinkedIn" ? "Your headline" : "yourhandle")
-                }
+                placeholder={connected?.handle || "yourhandle"}
                 autoComplete="off"
                 onChange={(e) => updateIdentity("handle", e.target.value)}
+              />
+            </label>
+            <label>
+              Preview headline
+              <input
+                type="text"
+                value={savedIdentity?.headline ?? ""}
+                placeholder={connected?.headline || "Your headline"}
+                autoComplete="off"
+                onChange={(e) => updateIdentity("headline", e.target.value)}
               />
             </label>
             <label className="preview-as-wide">
@@ -686,28 +707,6 @@ export function Variants({
             )}
           </div>
         </details>
-
-        {previewSlot &&
-          createPortal(
-            <div className={"preview-portal preview-portal-" + SLUG[tab]}>
-              {tab === "LinkedIn" ? (
-                <PostPreviewPanel
-                  platform="linkedin"
-                  posts={[parts[0] ?? ""]}
-                  author={previewAuthor}
-                />
-              ) : tab === "X" || tab === "X thread" ? (
-                <PostPreviewPanel
-                  platform="x"
-                  posts={parts}
-                  author={previewAuthor}
-                />
-              ) : (
-                <ThreadsPreview identity={identity} parts={parts} />
-              )}
-            </div>,
-            previewSlot,
-          )}
 
         <div className="variant-editor">
           {parts.map((part, index) => {
@@ -787,9 +786,8 @@ export function Variants({
               disabled={blocked}
               onClick={openComposer}
             >
-              <ExternalLink size={15} /> Open{" "}
-              {tab === "LinkedIn" ? "LinkedIn" : tab === "Threads" ? "Threads" : "X"}{" "}
-              composer{isChain ? " (part 1)" : ""}
+              <ExternalLink size={15} /> Open in{" "}
+              {tab === "LinkedIn" ? "LinkedIn" : tab === "Threads" ? "Threads" : "X"}{isChain ? " (part 1)" : ""}
             </button>
             {canPublishNow && (
               <button
@@ -872,7 +870,11 @@ export function Variants({
             />
           )}
         </div>
-      </div>
+            </div>
+          </details>
+        </section>,
+        toolsSlot,
+      )}
 
       {confirming && (
         <div

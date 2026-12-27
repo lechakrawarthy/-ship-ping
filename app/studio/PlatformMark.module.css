@@ -1,0 +1,7 @@
+.mark {
+  display: inline-block;
+  width: 1.35em;
+  height: 1.35em;
+  flex: none;
+  vertical-align: middle;
+}

@@ -1,6 +1,8 @@
 /* Full-width feed-style preview. Everything is scoped under .panel so the
    site's global element rules (article, header, p, button) do not leak in. */
 .panel {
+  display: flex;
+  flex-direction: column;
   --stage: #f2f5f7;
   --card: #fff;
   --ink: #0f1419;
@@ -17,6 +19,39 @@
   color: var(--ink);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   text-align: left;
+}
+
+.expand {
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  padding: 6px 10px;
+  font: 600 12px/1.2 system-ui, sans-serif;
+  cursor: pointer;
+}
+.dialog {
+  width: min(1120px, 96vw);
+  max-width: 96vw;
+  max-height: 90vh;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--ink);
+  overflow: auto;
+}
+.dialog::backdrop { background: rgba(0, 0, 0, .65); }
+.dialogBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--card);
+  border-bottom: 1px solid var(--rule);
 }
 
 /* ---------- X theme ---------- */
@@ -87,6 +122,54 @@
   --bad: #ff7b81;
   --chip: #2a3036;
   --soft: #22262a;
+}
+
+.threadsPanel[data-theme="light"] {
+  --stage: #f5f5f5;
+  --card: #fff;
+  --ink: #101010;
+  --muted: #656565;
+  --rule: #dedede;
+  --accent: #365f91;
+  --chip: #ededed;
+}
+.threadsPanel[data-theme="dim"] {
+  --stage: #20242a;
+  --card: #292e35;
+  --ink: #f3f4f5;
+  --muted: #b2b8c0;
+  --rule: #414852;
+  --accent: #9dbcf0;
+  --chip: #373e47;
+}
+.threadsPanel[data-theme="dark"] {
+  --stage: #111;
+  --card: #000;
+  --ink: #f5f5f5;
+  --muted: #aaa;
+  --rule: #333;
+  --accent: #a9c7f9;
+  --chip: #222;
+}
+.threadsFeed {
+  padding: 20px 12px;
+  min-height: 300px;
+  flex: 1;
+}
+.threadsColumn {
+  max-width: none;
+  margin: 0 auto;
+  background: var(--card);
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+}
+.threadsPanel[data-device="phone"] .threadsColumn {
+  max-width: 360px;
+}
+.threadsPanel .actions {
+  justify-content: flex-start;
+  gap: 18px;
 }
 
 /* ---------- Shared pieces ---------- */
@@ -193,26 +276,24 @@
 
 /* ---------- X timeline ---------- */
 .xShell {
-  display: grid;
-  grid-template-columns: minmax(0, 600px) 248px;
-  justify-content: center;
-  align-items: start;
-  gap: 20px;
-  padding: 20px;
+  display: block;
+  padding: 12px;
+  min-height: 300px;
+  flex: 1;
 }
 .column {
   width: 100%;
   max-width: 600px;
   min-width: 0;
-  justify-self: center;
+  margin: 0 auto;
 }
 .xPanel[data-device="phone"] .column {
   max-width: 360px;
 }
 .timeline {
   background: var(--card);
-  border: 1px solid var(--rule);
-  border-radius: 14px;
+  border: 0;
+  border-radius: 0;
   overflow: hidden;
 }
 .feedTabs {
@@ -435,6 +516,8 @@
 .liFeed {
   padding: 20px 16px 28px;
   background: var(--stage);
+  flex: 1;
+  min-height: 300px;
 }
 .liShell {
   max-width: 600px;
@@ -482,8 +565,8 @@
   display: block;
   padding: 14px 16px 12px;
   background: var(--card);
-  border: 1px solid var(--rule);
-  border-radius: 10px;
+  border: 0;
+  border-radius: 0;
 }
 .liHead {
   display: flex;
@@ -518,12 +601,16 @@
   -webkit-line-clamp: 3;
   overflow: hidden;
 }
+.foldArea {
+  position: relative;
+}
 .more {
-  display: block;
-  margin-left: auto;
-  padding: 0;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 0 0 0 8px;
   border: 0;
-  background: none;
+  background: var(--card);
   color: var(--muted);
   font-family: inherit;
   font-size: 14px;
@@ -547,6 +634,16 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
+}
+
+@container (max-width: 760px) {
+  .liPost { padding: 10px 8px; }
+  .liActions { gap: 3px; justify-content: space-around; }
+  .liActions span { flex-direction: column; gap: 2px; font-size: 10px; }
+  .liActions svg { width: 15px; height: 15px; }
+  .xPost { padding: 10px 8px 4px; gap: 7px; }
+  .xPost .avatar, .liHead .avatar { width: 32px; height: 32px; font-size: 13px; }
+  .panel .text { font-size: 14px; }
 }
 
 /* ---------- Responsive ---------- */
@@ -612,4 +709,8 @@
   flex-direction: column;
   gap: 2px;
   font-size: 11px;
+}
+.connected {
+  color: var(--muted);
+  font-weight: 600;
 }

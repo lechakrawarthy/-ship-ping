@@ -302,3 +302,16 @@ test("a draft without an event tag still round-trips through variants until chec
   assert.match(post, /No tags in this draft\./);
   assert.match(post, /commit\/c77df2b/);
 });
+
+test("platform text preserves Markdown link destinations and removes formatting", () => {
+  const source =
+    "## Release\n\n*Shipped* **the fix** and `a test`. See [details][commit].\n\n" +
+    "[commit]: https://github.com/example/project/commit/abc123\n\n" +
+    TAGS;
+  for (const platform of platforms) {
+    const text = variants(source, platform).join("\n");
+    assert.match(text, /Shipped the fix and a test/);
+    assert.match(text, /details https:\/\/github\.com\/example\/project\/commit\/abc123/);
+    assert.doesNotMatch(text, /\*|\[details\]|\[commit\]/);
+  }
+});

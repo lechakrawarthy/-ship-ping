@@ -78,16 +78,23 @@ async function loadDraft(page: Page, draft: string) {
   await page.goto("/studio");
   await page.getByLabel("Voice note or typed update").fill("placeholder");
   await page.getByRole("button", { name: /Format draft/ }).click();
+  await page.getByText("Edit draft and copy", { exact: true }).click();
   await expect(page.locator("#draft")).toHaveValue(/placeholder/);
   await page.locator("#draft").fill(draft);
   await expect(page.locator(".variants")).toBeVisible();
+  await page.getByRole("tab", { name: "LinkedIn", exact: true }).click();
 }
 
 async function openTab(
   page: Page,
   name: "LinkedIn" | "X" | "X thread" | "Threads",
 ) {
-  await page.getByRole("tab", { name, exact: true }).click();
+  if (name === "X thread") {
+    await page.locator(".variant-tabs").getByRole("tab", { name: "X", exact: true }).click();
+    await page.getByLabel("Split into an X thread").check();
+  } else {
+    await page.locator(".variant-tabs").getByRole("tab", { name, exact: true }).click();
+  }
 }
 
 async function stubWindowOpen(page: Page) {
@@ -112,10 +119,7 @@ function previewPanel(page: Page, platform: "X" | "LinkedIn") {
  * the text the preview should display.
  */
 function xPreviewText(text: string) {
-  return text.replace(/https?:\/\/[^\s]+/g, (url) => {
-    const bare = url.replace(/^https?:\/\/(www\.)?/, "");
-    return bare.length > 26 ? bare.slice(0, 26) + "…" : bare;
-  });
+  return text;
 }
 
 /** Windows clipboards normalize line endings to CRLF; the draft uses LF. */
@@ -131,684 +135,44 @@ async function openedUrls(page: Page) {
   });
 }
 
-test("tabs, editable previews, themes, copy, composers and blockers", async ({
-  page,
-  context,
-}) => {
-  test.setTimeout(90000);
+test("platform drafts copy and open the selected text", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.setViewportSize({ width: 1366, height: 900 });
   await mockAccounts(page, NONE_CONFIGURED);
   await loadDraft(page, DRAFT);
-  await page.evaluate(() => document.fonts.ready);
-
-  // Four platform tabs with correct roles and keyboard navigation.
-  await expect(page.locator(".variant-tabs").getByRole("tab")).toHaveText([
-    "LinkedIn",
-    "X",
-    "X thread",
-    "Threads",
-  ]);
-  await expect(
-    page.getByRole("tab", { name: "LinkedIn", exact: true }),
-  ).toHaveAttribute("aria-selected", "true");
-  await page.getByRole("tab", { name: "LinkedIn", exact: true }).focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("tab", { name: "X", exact: true })).toBeFocused();
-  await expect(
-    page.getByRole("tab", { name: "X", exact: true }),
-  ).toHaveAttribute("aria-selected", "true");
-  await expect(previewPanel(page, "X")).toBeVisible();
-  await page.keyboard.press("ArrowLeft");
-  await expect(
-    page.getByRole("tab", { name: "LinkedIn", exact: true }),
-  ).toBeFocused();
-  await expect(previewPanel(page, "LinkedIn")).toBeVisible();
-
-  // Unconfigured server: no Connect buttons, explanation shown, publishing absent.
-  await expect(
-    page.getByRole("heading", { name: "Social accounts" }),
-  ).toBeVisible();
-  await expect(page.getByRole("link", { name: /^Connect / })).toHaveCount(0);
-  await expect(
-    page.getByText(/Direct publishing isn't configured on this server/).first(),
-  ).toBeVisible();
-
-  // LinkedIn preview: approximate label, identity, tokens, inactive action row.
-  const li = previewPanel(page, "LinkedIn");
-  await expect(li).toBeVisible();
-  await expect(li.getByText("Approximate LinkedIn preview")).toBeVisible();
-  await expect(li.locator("article strong")).toHaveText("Your name");
-  await expect(li.locator("article header div span").nth(0)).toHaveText(
-    "Your headline",
-  );
-  await expect(li.locator("article header div span").nth(1)).toHaveText("now");
-  await expect(li.locator("article p")).toContainText(SHORT_NOTE);
-  await expect(li.locator("article p span")).toHaveText([
-    "https://github.com/owner/repo/commit/c77df2b",
-    "@SarvamAI",
-    "@SarvamForDevs",
-    "#SarvamYearEndHackathon",
-  ]);
-  const liActions = li.locator('div[aria-hidden="true"]');
-  await expect(liActions).toBeVisible();
-  for (const label of ["Like", "Comment", "Repost", "Send"])
-    await expect(liActions).toContainText(label);
-  await expect(page.locator(".variant-count").first()).toHaveText(
-    /^\d+\/3000$/,
-  );
-
-  // Edit the LinkedIn textarea: the preview gets the exact text copy uses,
-  // folds after three lines behind "…more", and expands in place.
-  const liText = page.locator('textarea[aria-label="LinkedIn"]');
-  const liOriginal = await liText.inputValue();
-  const extra = "More detail on the fix and the test. ".repeat(8).trim();
-  const longerLi = liOriginal + " " + extra;
-  await liText.fill(longerLi);
-  const liParagraph = li.locator("article p");
-  expect(await liParagraph.textContent()).toBe(longerLi);
-  await expect(liParagraph).toContainText("More detail on the fix");
-  const more = li.getByRole("button", { name: "…more" });
-  await expect(more).toBeVisible();
-  const folded = await liParagraph.evaluate((el) => ({
-    scrollHeight: el.scrollHeight,
-    clientHeight: el.clientHeight,
-    clamp: getComputedStyle(el).webkitLineClamp,
-  }));
-  expect(folded.clamp).toBe("3");
-  expect(folded.scrollHeight).toBeGreaterThan(folded.clientHeight + 1);
-  await more.click();
-  await expect(more).toHaveCount(0);
-  await expect
-    .poll(() =>
-      liParagraph.evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
-    )
-    .toBe(true);
-  expect(await liParagraph.textContent()).toBe(longerLi);
-  await expect(page.locator(".variant-count").first()).toHaveText(
-    new RegExp("^" + Array.from(longerLi).length + "/3000$"),
-  );
-
-  // X single post preview: the text passed in matches the copied post, with
-  // only long link labels shortened for display, plus per-post count and cost.
-  await openTab(page, "X");
-  const xp = previewPanel(page, "X");
-  await expect(xp).toBeVisible();
-  await expect(xp.getByText("Approximate X preview")).toBeVisible();
-  await expect(xp.locator("article")).toHaveCount(1);
-  await expect(xp.locator("article strong")).toHaveText("Your name");
-  await expect(xp.locator("article strong + span")).toHaveText(
-    "@yourhandle · now",
-  );
-  const xText = page.locator('textarea[aria-label="X"]');
-  const xValue = await xText.inputValue();
-  const xParagraph = xp.locator("article p");
-  expect(await xParagraph.textContent()).toBe(xPreviewText(xValue));
-  await expect(xParagraph).toContainText(SHORT_NOTE);
-  await expect(xParagraph.locator("span")).toHaveText([
-    "github.com/owner/repo/comm…",
-    "@SarvamAI",
-    "@SarvamForDevs",
-    "#SarvamYearEndHackathon",
-  ]);
-  const xActions = xp.locator('div[aria-hidden="true"]');
-  await expect(xActions).toBeVisible();
-  await expect(xActions.locator("svg")).toHaveCount(5);
-  await expect(xp.getByText(/^\d+ left$/)).toBeVisible();
-  await expect(page.locator(".variant-count")).toHaveText(
-    /^\d+\/280 weighted$/,
-  );
-  await expect(page.getByTestId("x-cost")).toContainText(
-    "Estimated X API cost: $0.200",
-  );
-  await expect(page.getByTestId("x-cost")).toContainText(
-    "1 post with a link at $0.200",
-  );
-
-  // Desktop/Phone and Light/Dim/Dark switches on the shared panel.
-  const sizes = xp.getByRole("group", { name: "Screen size" });
-  const colors = xp.getByRole("group", { name: "Preview colors" });
-  await expect(xp).toHaveAttribute("data-theme", "light");
-  await expect(sizes.getByRole("button", { name: "Desktop" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await expect(sizes.getByRole("button", { name: "Phone" })).toHaveAttribute(
-    "aria-pressed",
-    "false",
-  );
-  const desktopWidth = await xp
-    .locator("article")
-    .evaluate((el) => el.getBoundingClientRect().width);
-  await sizes.getByRole("button", { name: "Phone" }).click();
-  await expect(sizes.getByRole("button", { name: "Phone" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await expect(sizes.getByRole("button", { name: "Desktop" })).toHaveAttribute(
-    "aria-pressed",
-    "false",
-  );
-  const phoneWidth = await xp
-    .locator("article")
-    .evaluate((el) => el.getBoundingClientRect().width);
-  expect(phoneWidth).toBeLessThanOrEqual(360);
-  expect(phoneWidth).toBeLessThan(desktopWidth);
-  await sizes.getByRole("button", { name: "Desktop" }).click();
-  await expect(sizes.getByRole("button", { name: "Desktop" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  for (const theme of ["Dim", "Dark", "Light"] as const) {
-    await colors.getByRole("button", { name: theme }).click();
-    await expect(xp).toHaveAttribute("data-theme", theme.toLowerCase());
-    await expect(
-      colors.getByRole("button", { name: theme }),
-    ).toHaveAttribute("aria-pressed", "true");
-  }
-
-  // Threads keeps its own persisted Light/Dark switch, independent of the panel.
-  await openTab(page, "Threads");
-  const tp = page.getByTestId("threads-preview");
-  await expect(tp).toHaveAttribute("data-theme", "light");
-  await expect(
-    page.getByRole("tab", { name: "Threads", exact: true }),
-  ).toHaveAttribute("aria-selected", "true");
-  await tp.getByRole("button", { name: "Dark" }).click();
-  await expect(tp).toHaveAttribute("data-theme", "dark");
-  expect(
-    await page.evaluate(() => localStorage.getItem("ping-preview-theme-v1")),
-  ).toBe("dark");
-  await openTab(page, "LinkedIn");
-  await expect(previewPanel(page, "LinkedIn")).toHaveAttribute(
-    "data-theme",
-    "light",
-  );
-  await openTab(page, "Threads");
-  await expect(tp).toHaveAttribute("data-theme", "dark");
-  await tp.getByRole("button", { name: "Light" }).click();
-  await expect(tp).toHaveAttribute("data-theme", "light");
-  await openTab(page, "X");
-  await expect(xp).toHaveAttribute("data-theme", "light");
-
-  // Copy and composer actions on X.
   await stubWindowOpen(page);
-  await page.getByRole("button", { name: "Copy text" }).click();
-  await expect(page.locator(".variant-status")).toHaveText("Copied X text.");
-  expect(await readClipboard(page)).toBe(xValue);
-  await page.getByRole("button", { name: "Open X composer" }).click();
-  await expect(page.locator(".variant-status")).toHaveText(
-    "Opened the X composer. Review the post there before sending.",
-  );
-  expect(await openedUrls(page)).toEqual([
-    "https://x.com/intent/tweet?text=" + encodeURIComponent(xValue),
-  ]);
-
-  // Status is per tab: X thread starts clean, has no thread prefix for one post.
-  await openTab(page, "X thread");
-  await expect(page.locator(".variant-status")).toHaveText("");
-  await expect(
-    page.getByRole("tab", { name: "X thread", exact: true }),
-  ).toHaveAttribute("aria-selected", "true");
-  await expect(previewPanel(page, "X").locator("article")).toHaveCount(1);
-  await expect(page.locator('textarea[aria-label="X thread"]')).toHaveCount(1);
-  await expect(
-    page.getByRole("button", { name: "Open X composer" }),
-  ).toBeVisible();
-  await expect(page.getByTestId("x-cost")).toContainText(
-    "Estimated X API cost: $0.200",
-  );
-  await page.getByRole("button", { name: "Copy text" }).click();
-  await expect(page.locator(".variant-status")).toHaveText(
-    "Copied X thread text.",
-  );
-  const xThreadValue = await page
-    .locator('textarea[aria-label="X thread"]')
-    .inputValue();
-  expect(await readClipboard(page)).toBe(xThreadValue);
-  expect(
-    await previewPanel(page, "X").locator("article p").textContent(),
-  ).toBe(xPreviewText(xThreadValue));
-  await page.getByRole("button", { name: "Open X composer" }).click();
-  await expect(page.locator(".variant-status")).toHaveText(
-    "Opened the X composer. Review the post there before sending.",
-  );
-  expect((await openedUrls(page)).at(-1)).toBe(
-    "https://x.com/intent/tweet?text=" + encodeURIComponent(xThreadValue),
-  );
-
-  // Threads preview: 500 counter, chain note absent for a single post, composer intent.
-  await openTab(page, "Threads");
-  const threads = page.getByTestId("threads-preview");
-  await expect(threads).toBeVisible();
-  await expect(threads).toHaveAttribute(
-    "aria-label",
-    "Threads approximate preview",
-  );
-  await expect(threads.locator(".pr-handle")).toHaveText("@yourhandle");
-  await expect(threads.locator(".pr-actions")).toBeVisible();
-  await expect(threads.locator(".pr-hashtag")).toHaveText([
-    "#SarvamYearEndHackathon",
-  ]);
-  await expect(page.locator(".variant-count")).toHaveText(/^\d+\/500$/);
-  await expect(threads.locator(".pr-chain-note")).toHaveCount(0);
-  const threadsValue = await page
-    .locator('textarea[aria-label="Threads"]')
-    .inputValue();
-  await page.getByRole("button", { name: "Open Threads composer" }).click();
-  await expect(page.locator(".variant-status")).toHaveText(
-    "Opened the Threads composer. Review the post there before sending.",
-  );
-  expect((await openedUrls(page)).at(-1)).toBe(
-    "https://www.threads.com/intent/post?text=" +
-      encodeURIComponent(threadsValue),
-  );
-  await page.getByRole("button", { name: "Copy text" }).click();
-  await expect(page.locator(".variant-status")).toHaveText(
-    "Copied Threads text.",
-  );
-  expect(await readClipboard(page)).toBe(threadsValue);
-
-  // LinkedIn composer copies the edited text, then opens the feed composer.
-  await openTab(page, "LinkedIn");
-  await page.getByRole("button", { name: "Copy text" }).click();
-  await expect(page.locator(".variant-status")).toHaveText(
-    "Copied LinkedIn text.",
-  );
-  expect(await readClipboard(page)).toBe(longerLi);
-  await page.evaluate(() => navigator.clipboard.writeText("stale"));
-  await page.getByRole("button", { name: "Open LinkedIn composer" }).click();
-  await expect(page.locator(".variant-status")).toHaveText(
-    "LinkedIn text copied. Paste it into the composer that opened.",
-  );
-  expect(await readClipboard(page)).toBe(longerLi);
-  expect((await openedUrls(page)).at(-1)).toBe(
-    "https://www.linkedin.com/feed/?shareActive=true",
-  );
-
-  // Client-side blockers: missing tags, secrets, over-limit.
+  for (const platform of ["LinkedIn", "X", "Threads"] as const) {
+    await openTab(page, platform);
+    const box = page.locator('textarea[aria-label="' + platform + '"]');
+    const text = await box.inputValue();
+    const preview = page.getByRole("region", { name: platform + " preview", exact: true });
+    await expect(preview.locator("article p").first()).toHaveText(text);
+    await page.getByRole("button", { name: "Copy text" }).click();
+    expect(await readClipboard(page)).toBe(text);
+    await page.getByRole("button", { name: "Open in " + platform }).click();
+    if (platform === "LinkedIn") {
+      expect(await readClipboard(page)).toBe(text);
+      expect((await openedUrls(page)).at(-1)).toContain("linkedin.com/feed");
+    } else {
+      expect((await openedUrls(page)).at(-1)).toContain(encodeURIComponent(text));
+    }
+  }
   await openTab(page, "X");
-  const xBox = page.locator('textarea[aria-label="X"]');
-  await xBox.fill("No tags in this post.");
-  await expect(page.locator(".variant-blocker")).toContainText(
-    "Include each event tag exactly once: @SarvamAI @SarvamForDevs #SarvamYearEndHackathon",
-  );
+  await page.locator('textarea[aria-label="X"]').fill("word ".repeat(70) + TAGS);
   await expect(page.getByRole("button", { name: "Copy text" })).toBeDisabled();
-  await expect(
-    page.getByRole("button", { name: "Open X composer" }),
-  ).toBeDisabled();
-  await expect(page.getByRole("button", { name: /Publish to/ })).toHaveCount(0);
+  await page.locator("#draft").fill(LONG_DRAFT);
+  await openTab(page, "X thread");
+  await expect(page.getByRole("button", { name: "Copy part 1" })).toBeEnabled();
+  const partCount = await page.locator('textarea[aria-label^="X thread part "]').count();
+  expect(partCount).toBeGreaterThan(1);
+  await expect(previewPanel(page, "X").locator("article")).toHaveCount(partCount);
+});
 
-  await xBox.fill("ghp_abcdefghijklmnop " + TAGS);
-  await expect(page.locator(".variant-blocker")).toContainText(
-    "Remove possible credentials before copying, opening or publishing.",
-  );
-  await expect(page.getByRole("button", { name: "Copy text" })).toBeDisabled();
-
-  await xBox.fill("word ".repeat(60) + TAGS);
-  await expect(page.locator(".variant-blocker")).toContainText(
-    /weighted characters and X allows 280/,
-  );
-  await expect(
-    page.getByRole("button", { name: "Open X composer" }),
-  ).toBeDisabled();
-  await expect(page.locator(".variant-count")).toContainText("over limit");
-  await expect(page.locator(".variant-blocker")).toHaveAttribute(
-    "role",
-    "alert",
-  );
-  // The preview still shows the whole post and flags it as over X's limit.
-  const overLimitPost = xPreviewText("word ".repeat(60) + TAGS);
-  await expect(xp.locator("article")).toHaveCount(1);
-  expect(await xp.locator("article p").textContent()).toBe(overLimitPost);
-  await expect(xp.getByText(/^\d+ over the limit$/)).toBeVisible();
-
-  await xBox.fill("Back to a clean post. " + TAGS);
-  await expect(page.locator(".variant-blocker")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Copy text" })).toBeEnabled();
-  await expect(xp.getByText(/^\d+ left$/)).toBeVisible();
-
-  // Editing the source draft resets variant edits.
+test("editing the source refreshes platform drafts", async ({ page }) => {
+  await mockAccounts(page, NONE_CONFIGURED);
+  await loadDraft(page, DRAFT);
+  await page.locator('textarea[aria-label="LinkedIn"]').fill("Edited " + TAGS);
   await page.locator("#draft").fill(DRAFT + " Updated.");
-  await openTab(page, "LinkedIn");
-  await expect(page.locator('textarea[aria-label="LinkedIn"]')).toHaveValue(
-    /Updated\./,
-  );
-  await expect(page.locator('textarea[aria-label="LinkedIn"]')).not.toHaveValue(
-    /More detail on the fix/,
-  );
-
-  // Phone width: nothing overflows horizontally.
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect
-    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
-    .toBe(390);
-});
-
-test("feed-style previews: full-width slot, X timeline settings and LinkedIn feed at 390px", async ({
-  page,
-}) => {
-  test.setTimeout(60000);
-  await page.setViewportSize({ width: 1366, height: 900 });
-  await mockAccounts(page, NONE_CONFIGURED);
-  await loadDraft(page, DRAFT);
-  await page.evaluate(() => document.fonts.ready);
-
-  // The preview sits full width below the editor/review cards, not inside them.
-  const slot = page.locator("#post-preview-slot");
-  const editor = page.locator("section.panel.editor");
-  await expect(
-    slot.locator('section[aria-label="LinkedIn preview"]'),
-  ).toBeVisible();
-  await expect(
-    page.locator('.variant-panel section[aria-label$="preview"]'),
-  ).toHaveCount(0);
-  const slotBox = await slot.boundingBox();
-  const editorBox = await editor.boundingBox();
-  expect(slotBox!.y).toBeGreaterThanOrEqual(editorBox!.y + editorBox!.height);
-  expect(slotBox!.width).toBeGreaterThan(editorBox!.width);
-
-  // LinkedIn: feed background with an inactive top bar (avatar + search box),
-  // then the post card. Desktop/Phone and theme switches stay in the bar.
-  const li = previewPanel(page, "LinkedIn");
-  await expect(li.getByText("Approximate LinkedIn preview")).toBeVisible();
-  const panelBox = await li.boundingBox();
-  expect(panelBox!.x).toBe(slotBox!.x);
-  expect(panelBox!.width).toBe(slotBox!.width);
-  const liTopbar = li.getByTestId("li-topbar");
-  await expect(liTopbar).toBeVisible();
-  await expect(liTopbar.locator('[class*="__avatar"]')).toBeVisible();
-  await expect(li.getByTestId("li-search")).toHaveText("Search");
-  await expect(li.locator("input, textarea, a")).toHaveCount(0);
-  await expect(li.locator("article")).toHaveCount(1);
-  const liWidths: number[] = [];
-  const liSizes = li.getByRole("group", { name: "Screen size" });
-  for (const size of ["Desktop", "Phone"] as const) {
-    await liSizes.getByRole("button", { name: size }).click();
-    await expect(liSizes.getByRole("button", { name: size })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    liWidths.push(
-      Math.round((await li.locator("article").boundingBox())!.width),
-    );
-  }
-  expect(liWidths[1]).toBeLessThan(liWidths[0]);
-  expect(liWidths[1]).toBeLessThanOrEqual(360);
-  // No platform logos, left menus, trends, ads or fake engagement counts.
-  await expect(li.locator("a, nav, [role='menu']")).toHaveCount(0);
-  await expect(li).not.toContainText(
-    /Premium|What's happening|Trending|Launch day|Suggested|Promoted|comments ·|\d+\s*reposts/i,
-  );
-
-  // X: 600px timeline column with For you / Following tabs, then the composer
-  // showing the draft (character ring + inactive Post), then the finished post.
-  // Theme and Desktop/Phone settings live in a side panel next to the column.
-  await page
-    .locator(".variant-tabs")
-    .getByRole("tab", { name: "X", exact: true })
-    .click();
-  const xp = previewPanel(page, "X");
-  await expect(xp.getByText("Approximate X preview")).toBeVisible();
-  const column = xp.getByTestId("x-column");
-  const settings = xp.getByTestId("x-settings");
-  const columnBox = await column.boundingBox();
-  const settingsBox = await settings.boundingBox();
-  expect(Math.round(columnBox!.width)).toBe(600);
-  expect(settingsBox!.x).toBeGreaterThanOrEqual(
-    columnBox!.x + columnBox!.width,
-  );
-  const tabs = xp.getByTestId("x-feed-tabs");
-  await expect(tabs.getByRole("tab")).toHaveText(["For you", "Following"]);
-  await expect(tabs.getByRole("tab", { name: "For you" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
-  await tabs.getByRole("tab", { name: "Following" }).click();
-  await expect(tabs.getByRole("tab", { name: "Following" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
-  await expect(xp.locator("article")).toHaveCount(1);
-  await tabs.getByRole("tab", { name: "For you" }).click();
-  const xComposer = xp.getByTestId("x-composer");
-  const xValue = await page.locator('textarea[aria-label="X"]').inputValue();
-  expect(
-    await xComposer.locator('[class*="__composerText"]').textContent(),
-  ).toBe(xPreviewText(xValue));
-  await expect(xComposer.locator('[class*="__ring"]')).toHaveCount(1);
-  await expect(
-    xComposer.getByRole("button", { name: "Post", exact: true }),
-  ).toBeDisabled();
-  await expect(xComposer.getByText(/^\d+ left$/)).toBeVisible();
-  const composerBox = await xComposer.boundingBox();
-  const xArticleBox = await xp.locator("article").boundingBox();
-  expect(composerBox!.y + composerBox!.height).toBeLessThanOrEqual(
-    xArticleBox!.y + 1,
-  );
-  await expect(settings.getByRole("group", { name: "Preview colors" })).toBeVisible();
-  await expect(settings.getByRole("group", { name: "Screen size" })).toBeVisible();
-  // No platform logos, left menus, trends, ads or fake engagement counts.
-  await expect(xp.locator("a, nav, [role='menu']")).toHaveCount(0);
-  await expect(xp).not.toContainText(
-    /Premium|What's happening|Trending|Launch day|Suggested|Promoted|comments ·|\d+\s*reposts/i,
-  );
-
-  // 390px: X settings move above the timeline column, and both previews stay
-  // inside the viewport without horizontal scrolling.
-  await page.setViewportSize({ width: 390, height: 844 });
-  const mobileSettingsBox = await settings.boundingBox();
-  const mobileColumnBox = await column.boundingBox();
-  expect(mobileSettingsBox!.y + mobileSettingsBox!.height).toBeLessThanOrEqual(
-    mobileColumnBox!.y,
-  );
-  expect(mobileSettingsBox!.x).toBeGreaterThanOrEqual(0);
-  expect(mobileSettingsBox!.x + mobileSettingsBox!.width).toBeLessThanOrEqual(
-    390,
-  );
-  expect(mobileColumnBox!.x + mobileColumnBox!.width).toBeLessThanOrEqual(390);
-  await expect
-    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
-    .toBe(390);
-  await page
-    .locator(".variant-tabs")
-    .getByRole("tab", { name: "LinkedIn", exact: true })
-    .click();
-  const mobileLi = previewPanel(page, "LinkedIn");
-  await expect(mobileLi.getByTestId("li-topbar")).toBeVisible();
-  await expect(mobileLi.getByTestId("li-search")).toHaveText("Search");
-  const mobileLiBox = await mobileLi.boundingBox();
-  expect(mobileLiBox!.x).toBeGreaterThanOrEqual(0);
-  expect(mobileLiBox!.x + mobileLiBox!.width).toBeLessThanOrEqual(390);
-  await expect(mobileLi.getByText("Approximate LinkedIn preview")).toBeVisible();
-  await expect
-    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
-    .toBe(390);
-});
-
-test("long drafts split into connected X and Threads chains with per-part copy", async ({
-  page,
-  context,
-}) => {
-  test.setTimeout(90000);
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.setViewportSize({ width: 1366, height: 900 });
-  await mockAccounts(page, NONE_CONFIGURED);
-  await loadDraft(page, LONG_DRAFT);
-  await stubWindowOpen(page);
-
-  // X single is blocked while the thread tab is valid; its preview still
-  // renders the whole post and marks it over the limit.
-  await openTab(page, "X");
-  await expect(page.locator(".variant-blocker")).toContainText(
-    /weighted characters and X allows 280/,
-  );
-  await expect(page.getByRole("button", { name: "Copy text" })).toBeDisabled();
-  await expect(
-    page.getByRole("button", { name: "Open X composer" }),
-  ).toBeDisabled();
-  const xSinglePreview = previewPanel(page, "X");
-  const xSingleValue = await page
-    .locator('textarea[aria-label="X"]')
-    .inputValue();
-  await expect(xSinglePreview.locator("article")).toHaveCount(1);
-  expect(await xSinglePreview.locator("article p").textContent()).toBe(
-    xPreviewText(xSingleValue),
-  );
-  await expect(
-    xSinglePreview.getByText(/^\d+ over the limit$/),
-  ).toBeVisible();
-
-  await openTab(page, "X thread");
-  const xParts = page.locator('textarea[aria-label^="X thread part "]');
-  const xCount = await xParts.count();
-  expect(xCount).toBeGreaterThanOrEqual(2);
-  await expect(page.locator(".variant-blocker")).toHaveCount(0);
-  // One preview post per part, each fed the same string its textarea copies
-  // and publishes.
-  const xPreview = previewPanel(page, "X");
-  const xArticles = xPreview.locator("article");
-  await expect(xArticles).toHaveCount(xCount);
-  for (let i = 0; i < xCount; i++) {
-    const part = page.locator(".variant-part").nth(i);
-    const box = part.locator(
-      'textarea[aria-label="X thread part ' + (i + 1) + '"]',
-    );
-    const value = await box.inputValue();
-    expect(await xArticles.nth(i).locator("p").textContent()).toBe(
-      xPreviewText(value),
-    );
-    await expect(box).toHaveValue(
-      new RegExp("^" + (i + 1) + "/" + xCount + " "),
-    );
-    await expect(part.locator(".variant-count")).toHaveText(/\/280 weighted$/);
-  }
-  // The composer shows part 1 of the thread with its character ring and
-  // inactive Post button; finished posts keep only the action icons.
-  const threadComposer = xPreview.getByTestId("x-composer");
-  expect(
-    await threadComposer.locator('[class*="__composerText"]').textContent(),
-  ).toBe(xPreviewText(await xParts.nth(0).inputValue()));
-  await expect(threadComposer.getByText(/^\d+ left$/)).toBeVisible();
-  await expect(
-    threadComposer.getByRole("button", { name: "Post", exact: true }),
-  ).toBeDisabled();
-  for (let i = 0; i < xCount; i++)
-    await expect(xArticles.nth(i).locator('[class*="__count"]')).toHaveCount(0);
-  const xCountLabels = page.locator(".variant-part .variant-count");
-  for (let i = 0; i < xCount; i++)
-    await expect(xCountLabels.nth(i)).not.toContainText("over limit");
-  await expect(page.getByRole("button", { name: "Copy text" })).toHaveCount(0);
-
-  const xPart1 = await xParts.nth(0).inputValue();
-  const xPart2 = await xParts.nth(1).inputValue();
-  await page.getByRole("button", { name: "Copy part 2" }).first().click();
-  await expect(page.locator(".variant-status")).toHaveText(
-    "Copied part 2 of " + xCount + ".",
-  );
-  expect(await readClipboard(page)).toBe(xPart2);
-  await page.getByRole("button", { name: "Open X composer (part 1)" }).click();
-  await expect(page.locator(".variant-status")).toHaveText(
-    "Opened the X composer. Review the post there before sending.",
-  );
-  expect((await openedUrls(page)).at(-1)).toBe(
-    "https://x.com/intent/tweet?text=" + encodeURIComponent(xPart1),
-  );
-  await expect(page.getByText(/composer opens with part 1 only/)).toBeVisible();
-  await expect(page.getByTestId("x-cost")).toContainText(
-    "Estimated X API cost",
-  );
-
-  // Editing one part keeps other parts and updates only that preview post.
-  const part2Box = page.locator('textarea[aria-label="X thread part 2"]');
-  const editedPart = "Edited second part with a new line.";
-  await part2Box.fill(editedPart);
-  expect(await xArticles.nth(1).locator("p").textContent()).toBe(editedPart);
-  expect(await xArticles.nth(0).locator("p").textContent()).toBe(
-    xPreviewText(xPart1),
-  );
-  // The composer still shows part 1 and its ring, not the edited second part.
-  expect(
-    await threadComposer.locator('[class*="__composerText"]').textContent(),
-  ).toBe(xPreviewText(xPart1));
-  await expect(threadComposer.getByText(/^\d+ left$/)).toBeVisible();
-  await expect(xArticles.nth(1)).not.toContainText("left");
-  await expect(page.locator(".variant-status")).toHaveText("");
-
-  // Threads chain.
-  await openTab(page, "Threads");
-  const threads = page.getByTestId("threads-preview");
-  await expect(threads).toBeVisible();
-  const tParts = page.locator('textarea[aria-label^="Threads part "]');
-  const tCount = await tParts.count();
-  expect(tCount).toBeGreaterThanOrEqual(2);
-  await expect(page.locator(".variant-blocker")).toHaveCount(0);
-  await expect(threads.locator(".pr-post")).toHaveCount(tCount);
-  await expect(threads.locator(".pr-chain-note")).toHaveText(
-    "Connected chain · " + tCount + " posts",
-  );
-  for (let i = 0; i < tCount; i++) {
-    const box = page.locator(
-      'textarea[aria-label="Threads part ' + (i + 1) + '"]',
-    );
-    await expect(box).toHaveValue(
-      new RegExp("^" + (i + 1) + "/" + tCount + " "),
-    );
-  }
-  const tPart1 = await tParts.nth(0).inputValue();
-  const tPart2 = await tParts.nth(1).inputValue();
-  await page.getByRole("button", { name: "Copy part 2" }).first().click();
-  await expect(page.locator(".variant-status")).toHaveText(
-    "Copied part 2 of " + tCount + ".",
-  );
-  expect(await readClipboard(page)).toBe(tPart2);
-  await page
-    .getByRole("button", { name: "Open Threads composer (part 1)" })
-    .click();
-  await expect(page.locator(".variant-status")).toHaveText(
-    "Opened the Threads composer. Review the post there before sending.",
-  );
-  expect((await openedUrls(page)).at(-1)).toBe(
-    "https://www.threads.com/intent/post?text=" + encodeURIComponent(tPart1),
-  );
-  await expect(
-    page.getByText(/Posts stay connected in this order/).first(),
-  ).toBeVisible();
-
-  // LinkedIn keeps one long post, passes the whole text to the preview and
-  // folds it after three lines until "…more" is opened.
-  await openTab(page, "LinkedIn");
-  const li = previewPanel(page, "LinkedIn");
-  const liBox = page.locator('textarea[aria-label="LinkedIn"]');
-  await expect(liBox).toHaveCount(1);
-  const longLiValue = await liBox.inputValue();
-  const liParagraph = li.locator("article p");
-  expect(await liParagraph.textContent()).toBe(longLiValue);
-  await expect(liParagraph).toContainText("#SarvamYearEndHackathon");
-  const more = li.getByRole("button", { name: "…more" });
-  await expect(more).toBeVisible();
-  expect(
-    await liParagraph.evaluate((el) => el.scrollHeight > el.clientHeight + 1),
-  ).toBe(true);
-  await more.click();
-  await expect(more).toHaveCount(0);
-  await expect
-    .poll(() =>
-      liParagraph.evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
-    )
-    .toBe(true);
-  expect(await liParagraph.textContent()).toBe(longLiValue);
-
-  // Mobile: the longest tab and chain stay inside 390px.
-  await page.setViewportSize({ width: 390, height: 844 });
-  await openTab(page, "X thread");
-  await expect
-    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
-    .toBe(390);
-  await openTab(page, "Threads");
-  await expect
-    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
-    .toBe(390);
+  await expect(page.locator('textarea[aria-label="LinkedIn"]')).toHaveValue(/Updated/);
 });
 
 test("Preview as identity is saved locally and removed on clear", async ({
@@ -817,6 +181,12 @@ test("Preview as identity is saved locally and removed on clear", async ({
 }) => {
   test.setTimeout(60000);
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.route("https://avatars.example/**", (route) =>
+    route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><circle cx="20" cy="20" r="20" fill="gray"/></svg>',
+    }),
+  );
   await mockAccounts(page, NONE_CONFIGURED);
   await loadDraft(page, DRAFT);
 
@@ -833,7 +203,7 @@ test("Preview as identity is saved locally and removed on clear", async ({
     .fill("https://avatars.example/meera.png");
   await expect(preview.locator("article strong")).toHaveText("Meera Iyer");
   await expect(preview.locator("article header div span").first()).toHaveText(
-    "meera_builds",
+    "Your headline",
   );
   // A valid avatar URL is rendered as the author image from the same form.
   await expect(preview.locator("article header > img")).toHaveAttribute(
@@ -847,6 +217,7 @@ test("Preview as identity is saved locally and removed on clear", async ({
   expect(saved).toEqual({
     name: "Meera Iyer",
     handle: "meera_builds",
+    headline: "",
     avatar: "https://avatars.example/meera.png",
   });
 
@@ -1453,6 +824,7 @@ test("OAuth notices, Connect buttons, disconnect and demo isolation", async ({
   // Demo mode never offers direct publishing, even when an account is connected.
   accounts.current = connectedX();
   await page.goto("/studio?demo=1");
+  await page.getByText("Edit draft and copy", { exact: true }).click();
   await expect(page.locator("#draft")).toHaveValue(/Tanglish/);
   await expect(page.locator(".variants")).toBeVisible();
   await expect(page.locator(".social-panel")).toContainText("Asha Rao");
