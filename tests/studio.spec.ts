@@ -1,10 +1,5 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 
-async function openDraftTools(page: Page) {
-  const closed = page.locator(".draft-tools > details:not([open])");
-  await expect(page.locator(".draft-tools > details")).toBeAttached();
-  if (await closed.count()) await closed.locator(":scope > summary").click();
-}
 test.use({
   channel: "chrome",
   baseURL: process.env.PREVIEW_URL || "http://127.0.0.1:3123",
@@ -56,7 +51,7 @@ test("landing, local studio, voice and sample isolation", async ({
   await page.getByText("Fetch", { exact: true }).click();
   await page.getByText("Test sound", { exact: true }).click();
   await page.getByText(/Format draft|Generate with Sarvam 105B/).click();
-  await openDraftTools(page);
+  await expect(page.locator("#draft")).toBeVisible();
   await expect(page.locator("#draft")).toHaveValue(/Test sound/);
   await page.getByRole("button", { name: "Rendered preview" }).click();
   await expect(page.locator(".rendered a")).toHaveAttribute(
@@ -69,12 +64,12 @@ test("landing, local studio, voice and sample isolation", async ({
   await page.getByText(/Try sample/).click();
   await expect(page).toHaveURL(/demo=1/);
   await expect(page.locator("#draft")).toHaveValue(/Tanglish/);
-  await openDraftTools(page);
+  await expect(page.locator("#draft")).toBeVisible();
   await page.screenshot({ path: "test-results/studio.png", fullPage: true });
   await page.getByText(/Leave sample/).click();
   await expect(page).toHaveURL(/\/studio$/);
   await expect(page.locator("#draft")).toHaveValue(/microphone/);
-  await openDraftTools(page);
+  await expect(page.locator("#draft")).toBeVisible();
   await page.locator("#draft").fill("missing tags");
   await expect(page.getByText("Copy Markdown")).toBeDisabled();
 });

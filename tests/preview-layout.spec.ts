@@ -21,12 +21,12 @@ for (const width of [1366, 390]) {
     await page.goto("/studio");
     await page.getByLabel("Voice note or typed update").fill("A short update.");
     await page.getByRole("button", { name: "Format draft" }).click();
-    const tools = page.getByText("Edit draft and copy", { exact: true });
+    const tools = page.locator(".share-draft > summary");
     await expect(page.locator("#draft")).toBeVisible();
     await page.getByLabel("Draft", { exact: true }).fill(draft);
     await tools.click();
     const tabs = page.locator(".variant-tabs");
-    await expect(tabs.getByRole("tab")).toHaveText(["x.com", "LinkedIn", "Threads"]);
+    await expect(tabs.getByRole("tab")).toHaveText(["LinkedIn", "x.com", "Threads"]);
     if (width > 820) {
       const left = await page.getByRole("heading", { name: "1. Record or type an update" }).boundingBox();
       const right = await page.getByRole("heading", { name: "3. Review and copy" }).boundingBox();
@@ -54,7 +54,6 @@ for (const width of [1366, 390]) {
       await preview.getByRole("button", { name: "Light", exact: true }).click();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     }
-    await tools.click();
     const text = await page.locator('textarea[aria-label="Threads"]').inputValue();
     await page.getByRole("button", { name: "Copy text" }).click();
     const copied = await page.evaluate(() => navigator.clipboard.readText());

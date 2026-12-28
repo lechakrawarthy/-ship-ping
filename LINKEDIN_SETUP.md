@@ -51,7 +51,7 @@ Vercel environment variables (set values in the Vercel project settings, never i
 
 ## Studio flow
 
-1. Open the Studio and choose **Connect LinkedIn** in **Social accounts**.
+1. Open the Studio and choose **Connect LinkedIn** below the editor. Open **Social previews** after returning from LinkedIn.
 2. Approve the LinkedIn request; LinkedIn returns to `/studio?linkedin=connected`.
 3. The card shows **Connected as `<name>`** (headline and picture when provided) and **Disconnect LinkedIn**.
 4. Drafts, previews and copy continue to work whether or not LinkedIn is connected. The draft is kept in this browser's `localStorage`.

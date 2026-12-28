@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 
 test.use({ channel: "chrome", baseURL: process.env.PREVIEW_URL || "http://127.0.0.1:3123" });
 
@@ -7,11 +7,6 @@ const DRAFT = "Draft survives LinkedIn connect.\n\n" + TAGS;
 const LINKEDIN_TEXT = DRAFT + "\n\nEdited for LinkedIn.";
 const POST_URL = "https://www.linkedin.com/feed/update/urn:li:share:42/";
 
-async function openTools(page: Page) {
-  const closed = page.locator(".draft-tools > details:not([open])");
-  await expect(page.locator(".draft-tools > details")).toBeAttached();
-  if (await closed.count()) await closed.locator(":scope > summary").click();
-}
 
 for (const width of [1366, 390]) {
   test(`LinkedIn live flow at ${width}px: connect, preserve draft, edit, confirm, view post, disconnect`, async ({
@@ -94,8 +89,9 @@ for (const width of [1366, 390]) {
     await page.getByLabel("Voice note or typed update").fill("Draft survives LinkedIn connect.");
     await page.getByRole("button", { name: "Format draft" }).click();
     await expect(page.locator("#draft")).toHaveValue(/Draft survives LinkedIn connect/);
-    await openTools(page);
+    await expect(page.locator("#draft")).toBeVisible();
     await page.locator("#draft").fill(DRAFT);
+    await page.locator(".share-draft > summary").click();
     await page.locator(".variant-tabs").getByRole("tab", { name: "LinkedIn", exact: true }).click();
     const preview = page.getByRole("region", { name: "LinkedIn preview", exact: true });
     await expect(preview.locator("article")).toContainText("Draft survives LinkedIn connect.");
@@ -114,8 +110,9 @@ for (const width of [1366, 390]) {
     await expect(card).toContainText("Connected as Example Member");
     await expect(card).toContainText("Developer");
     await expect(page.locator("#draft")).toHaveValue(DRAFT);
+    await page.locator(".share-draft > summary").click();
     await page.locator(".variant-tabs").getByRole("tab", { name: "LinkedIn", exact: true }).click();
-    await openTools(page);
+    await expect(page.locator("#draft")).toBeVisible();
     await expect(linkedInBox).toHaveValue(DRAFT);
     await expect(preview.locator("article")).toContainText("Example Member");
     await expect(preview.locator("article")).toContainText("Developer");
@@ -182,9 +179,8 @@ for (const width of [1366, 390]) {
     await expect(card).toContainText("Not connected");
     await expect(card.getByRole("link", { name: "Connect LinkedIn" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Post to LinkedIn" })).toHaveCount(0);
-    await expect(
-      page.getByText("Connect LinkedIn above to post directly from here."),
-    ).toBeVisible();
+    await expect(success).toHaveCount(0);
+    await expect(page.getByRole("button", {name: "Copy text"})).toBeEnabled();
     expect(disconnectCalls).toBe(1);
     expect(statusCalls).toBeGreaterThanOrEqual(2);
     await expect(page.locator("#draft")).toHaveValue(DRAFT);

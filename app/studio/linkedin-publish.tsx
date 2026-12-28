@@ -198,7 +198,7 @@ export default function LinkedInPublish({
           <p>{result.error}</p>
           {result.reconnect && (
             <p className="variant-hint">
-              Reconnect LinkedIn above, then try again.
+              Reconnect LinkedIn, then try again.
             </p>
           )}
           <div className="publish-result-actions">
@@ -215,36 +215,7 @@ export default function LinkedInPublish({
     </>
   );
 
-  if (!status.configured)
-    return (
-      <div className="linkedin-publish">
-        <p className="variant-hint">
-          LinkedIn is not set up on this server. Copy or open the composer
-          instead.
-        </p>
-      </div>
-    );
-
-  if (status.publishEnabled === false)
-    return (
-      <div className="linkedin-publish">
-        <p className="variant-hint">
-          Direct posting to LinkedIn is turned off on this server. Copy or open
-          the composer instead.
-        </p>
-      </div>
-    );
-
-  if (!status.connected || !status.id)
-    return (
-      <div className="linkedin-publish">
-        <p className="variant-hint">
-          Connect LinkedIn above to post directly from here. Copy and open
-          composer still work without connecting.
-        </p>
-        {resultView}
-      </div>
-    );
+  if (!status.configured || !status.connected || !status.id || !status.publishEnabled) return null;
 
   const accountName = status.name || "LinkedIn member";
   const avatar = status.avatar || status.picture || undefined;

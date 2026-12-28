@@ -1,6 +1,6 @@
 "use client";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -19,11 +19,6 @@ import {
   type Platform,
 } from "../../lib/formats";
 import { checkTags, secret } from "../../lib/ping";
-import {
-  X_PRICING,
-  formatUsd,
-  xCostEstimate,
-} from "../../lib/social/pricing";
 import type {
   Account,
   AccountsResponse,
@@ -44,7 +39,12 @@ const RADAR_PREFILL_KEY = "ping-radar-prefill-v1";
 
 type StatusKind = "ok" | "error" | "info";
 type Status = { kind: StatusKind; text: string };
-type SavedIdentity = { name: string; handle: string; headline: string; avatar: string };
+type SavedIdentity = {
+  name: string;
+  handle: string;
+  headline: string;
+  avatar: string;
+};
 
 type ConfirmTarget = {
   tab: Platform;
@@ -98,44 +98,14 @@ function safeUrl(value: string) {
   return /^https?:\/\//i.test(value) ? value : "";
 }
 
-function countLabel(tab: Platform, m: Measure) {
-  const unit = tab === "X" || tab === "X thread" ? " weighted" : "";
-  if (m.length > m.limit)
-    return m.length + "/" + m.limit + unit + " · over limit";
-  if (m.invalidCharacters)
-    return m.length + "/" + m.limit + unit + " · x.com may reject this text";
-  return m.length + "/" + m.limit + unit;
+function countLabel(m: Measure) {
+  return m.length + "/" + m.limit;
 }
 
 function countClass(m: Measure) {
   if (!m.valid || m.invalidCharacters) return "variant-count over";
   if (m.length > m.limit * 0.9) return "variant-count near";
   return "variant-count";
-}
-
-function CostNote({ parts }: { parts: string[] }) {
-  const cost = xCostEstimate(parts);
-  const detail =
-    cost.posts === 1
-      ? cost.withLink
-        ? "1 post with a link at $0.200"
-        : "1 post without a link at $0.015"
-      : cost.posts +
-        " posts (" +
-        cost.withLink +
-        " with a link at $0.200, " +
-        (cost.posts - cost.withLink) +
-        " without at $0.015)";
-  return (
-    <p className="cost-note" data-testid="x-cost">
-      <strong>Estimated x.com API cost: {formatUsd(cost.total)}</strong> —{" "}
-      {detail}. Pay-per-use rates checked {X_PRICING.checked}; x.com can change
-      prices.{" "}
-      <a href={X_PRICING.source} target="_blank" rel="noreferrer">
-        Rates ↗
-      </a>
-    </p>
-  );
 }
 
 function postedFrom(value: unknown): PostedPart[] {
@@ -165,11 +135,11 @@ export function Variants({
   xStatus,
   xError,
   onXRefresh,
-  accountsError,
+
   allowPublish,
   onAccountsChanged,
   onPlatformEditsChange,
-  markdown,
+  requireTags,
 }: {
   text: string;
   accounts: AccountsResponse["accounts"] | null;
@@ -181,27 +151,24 @@ export function Variants({
   xStatus: XStatus | null;
   xError: boolean;
   onXRefresh: () => unknown;
-  accountsError: boolean;
+
   allowPublish: boolean;
   onAccountsChanged: () => unknown;
   onPlatformEditsChange?: (edited: string) => void;
-  markdown: ReactNode;
+  requireTags: boolean;
 }) {
-  const [tab, selectTab] = useState<Platform>("X");
-  const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null);
+  const [tab, selectTab] = useState<Platform>("LinkedIn");
   const [sourceText, setSourceText] = useState(text);
   const [edited, setEdited] = useState<Partial<Record<Platform, string[]>>>({});
   const [status, setStatus] = useState<Partial<Record<Platform, Status>>>({});
   const [results, setResults] = useState<Partial<Record<Platform, Result>>>({});
-  const [savedIdentity, setSavedIdentity] = useState<SavedIdentity | null>(null);
+  const [savedIdentity, setSavedIdentity] = useState<SavedIdentity | null>(
+    null,
+  );
   const [confirming, setConfirming] = useState<ConfirmTarget | null>(null);
   const [publishing, setPublishing] = useState(false);
   const inFlight = useRef(false);
   const confirmButton = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    setToolsSlot(document.getElementById("draft-tools-slot"));
-  }, []);
 
   // Editing the source draft resets every variant edit and any stale status.
   if (sourceText !== text) {
@@ -224,9 +191,10 @@ export function Variants({
     .filter((platform) => {
       const current = edited[platform];
       const original = generated[platform];
-      return current && (
-        current.length !== original.length ||
-        current.some((part, index) => part !== original[index])
+      return (
+        current &&
+        (current.length !== original.length ||
+          current.some((part, index) => part !== original[index]))
       );
     })
     .map(tabLabel)
@@ -238,6 +206,7 @@ export function Variants({
 
   useEffect(() => {
     try {
+      if (!allowPublish) return;
       const raw = localStorage.getItem(IDENTITY_KEY);
       if (!raw) return;
       const data = JSON.parse(raw) as Partial<SavedIdentity> | null;
@@ -248,7 +217,8 @@ export function Variants({
         headline: typeof data.headline === "string" ? data.headline : "",
         avatar: typeof data.avatar === "string" ? data.avatar : "",
       };
-      if (next.name || next.handle || next.headline || next.avatar) setSavedIdentity(next);
+      if (next.name || next.handle || next.headline || next.avatar)
+        setSavedIdentity(next);
     } catch {
       // Preview identity is optional; previews still work without storage.
     }
@@ -272,7 +242,8 @@ export function Variants({
   const parts = edited[tab] ?? generated[tab];
   const joined = parts.join("\n");
   const unsafe = secret(joined);
-  const missingTags = checkTags(joined);
+  const tagIssues = checkTags(joined);
+  const missingTags = requireTags ? tagIssues : [];
   const counts = parts.map((part) => measure(tab, part));
   const emptyParts = parts.some((part) => !part.trim());
   const overCounts = counts.filter((m) => !m.ok);
@@ -289,20 +260,16 @@ export function Variants({
   // LinkedIn and x.com use their own connection cards and publish components
   // below, so the legacy generic sessions for those platforms are ignored here.
   // Threads keeps using the generic connection and publish flow.
-  const legacyLinkedIn = tab === "LinkedIn";
-  const legacyX = tab === "X" || tab === "X thread";
+  const isX = tab === "X" || tab === "X thread";
   const connected =
-    legacyLinkedIn || legacyX ? null : (accounts?.[socialId]?.account ?? null);
+    tab !== "Threads" ? null : (accounts?.[socialId]?.account ?? null);
   const configured =
-    legacyLinkedIn || legacyX ? false : (accounts?.[socialId]?.configured ?? false);
+    tab !== "Threads" ? false : (accounts?.[socialId]?.configured ?? false);
   const savedTabResult = results[tab];
 
   const identity: PreviewIdentity = {
     name: savedIdentity?.name.trim() || connected?.name || "Your name",
-    handle:
-      savedIdentity?.handle.trim() ||
-      connected?.handle ||
-      "yourhandle",
+    handle: savedIdentity?.handle.trim() || connected?.handle || "yourhandle",
     avatar: savedIdentity?.avatar.trim() || connected?.avatar || "",
     headline:
       savedIdentity?.headline.trim() ||
@@ -317,7 +284,7 @@ export function Variants({
           avatar: linkedInDisplay.avatar || "",
           headline: linkedInDisplay.headline || "Your headline",
         }
-      : legacyX && xDisplay
+      : isX && xDisplay
         ? {
             ...identity,
             name: xDisplay.name,
@@ -342,10 +309,9 @@ export function Variants({
   }
 
   function onTabKey(event: React.KeyboardEvent, index: number) {
-    const views = ["X", "LinkedIn", "Threads"] as const;
+    const views = ["LinkedIn", "X", "Threads"] as const;
     let nextIndex = -1;
-    if (event.key === "ArrowRight")
-      nextIndex = (index + 1) % views.length;
+    if (event.key === "ArrowRight") nextIndex = (index + 1) % views.length;
     else if (event.key === "ArrowLeft")
       nextIndex = (index - 1 + views.length) % views.length;
     else if (event.key === "Home") nextIndex = 0;
@@ -469,11 +435,7 @@ export function Variants({
   async function runPublish(target: ConfirmTarget, resumeToken?: string) {
     if (inFlight.current) return;
     const liveAccount = accounts?.[target.platformId]?.account;
-    if (
-      !allowPublish ||
-      !liveAccount ||
-      liveAccount.id !== target.account.id
-    ) {
+    if (!allowPublish || !liveAccount || liveAccount.id !== target.account.id) {
       setConfirming(null);
       setStatus((old) => ({
         ...old,
@@ -490,7 +452,10 @@ export function Variants({
       return;
     }
     // Re-check on the client right before sending; the server checks again.
-    if (secret(target.parts.join("\n")) || checkTags(target.parts.join("\n")).length) {
+    if (
+      secret(target.parts.join("\n")) ||
+      checkTags(target.parts.join("\n")).length
+    ) {
       setConfirming(null);
       setStatus((old) => ({
         ...old,
@@ -648,14 +613,10 @@ export function Variants({
           ".";
       else if (tab === "X")
         blockingMessage =
-          "This post is " +
-          first.length +
-          " weighted characters and x.com allows " +
-          first.limit +
-          ". Shorten it or use the x.com thread tab.";
+          "Shorten this X post to 280 characters or split it into a thread.";
       else if (tab === "X thread")
         blockingMessage =
-          "Every part must fit x.com's " + first.limit + " weighted-character limit.";
+          "Every part must fit x.com's " + first.limit + "-character limit.";
       else
         blockingMessage =
           "Every part must fit Threads' " + first.limit + " character limit.";
@@ -665,15 +626,28 @@ export function Variants({
   }
 
   const activeStatus = status[tab];
-  const canPublishNow =
-    allowPublish && !legacyLinkedIn && !legacyX && !!connected && !blocked;
+  const canPost = allowPublish && !blocked && !tagIssues.length;
+  const needsPublishTags =
+    allowPublish &&
+    !blocked &&
+    tagIssues.length > 0 &&
+    ((tab === "LinkedIn" &&
+      linkedInStatus?.connected &&
+      linkedInStatus.publishEnabled) ||
+      (tab === "X" && xStatus?.connected && xStatus.publishing) ||
+      (tab === "Threads" && connected));
+  const canPublishNow = canPost && configured && !!connected;
   const linkedInText = parts[0] ?? "";
   const xText = parts[0] ?? "";
 
   return (
     <div className="variants">
-      <div className="row switch variant-tabs" role="tablist" aria-label="Social preview">
-        {(["X", "LinkedIn", "Threads"] as const).map((p, index) => (
+      <div
+        className="row switch variant-tabs"
+        role="tablist"
+        aria-label="Social preview"
+      >
+        {(["LinkedIn", "X", "Threads"] as const).map((p, index) => (
           <button
             key={p}
             type="button"
@@ -685,290 +659,305 @@ export function Variants({
             onClick={() => setTab(p)}
             onKeyDown={(event) => onTabKey(event, index)}
           >
-            <PlatformMark platform={p === "LinkedIn" ? "linkedin" : p === "Threads" ? "threads" : "x"} />{" "}{tabLabel(p)}
+            <PlatformMark
+              platform={
+                p === "LinkedIn"
+                  ? "linkedin"
+                  : p === "Threads"
+                    ? "threads"
+                    : "x"
+              }
+            />{" "}
+            {tabLabel(p)}
           </button>
         ))}
       </div>
-      <div
-        className="platform-preview"
-        role="tabpanel"
-        id={"variant-panel-" + SLUG[tab === "X thread" ? "X" : tab]}
-        aria-labelledby={"variant-tab-" + SLUG[tab === "X thread" ? "X" : tab]}
-      >
-        <PostPreviewPanel
-          platform={tab === "LinkedIn" ? "linkedin" : tab === "Threads" ? "threads" : "x"}
-          posts={parts}
-          author={previewAuthor}
-          connected={
-            !!(
-              connected ||
-              (tab === "LinkedIn" && linkedInDisplay) ||
-              (legacyX && xDisplay)
-            ) && allowPublish
+      <div className="share-columns">
+        <div
+          className="platform-preview"
+          role="tabpanel"
+          id={"variant-panel-" + SLUG[tab === "X thread" ? "X" : tab]}
+          aria-labelledby={
+            "variant-tab-" + SLUG[tab === "X thread" ? "X" : tab]
           }
-        />
-      </div>
-      {tab === "LinkedIn" && allowPublish && !blocked && parts.length === 1 && (
-        <LinkedInPublish
-          key={JSON.stringify([linkedInText, linkedInStatus?.id])}
-          text={linkedInText}
-          status={linkedInStatus}
-          statusError={linkedInError}
-          onRefresh={onLinkedInRefresh}
-        />
-      )}
-      {tab === "X" && allowPublish && !blocked && parts.length === 1 && (
-        <XPublish
-          key={xText}
-          text={xText}
-          status={xStatus}
-          statusError={xError}
-          onRefresh={onXRefresh}
-        />
-      )}
-      {toolsSlot && createPortal(
-        <section className="panel draft-tools">
-          <details open>
-            <summary>Edit draft and copy</summary>
-            <div className="markdown-panel">
-              <h4>Markdown draft</h4>
-              {markdown}
-            </div>
-            <div className="variant-panel">
-              <h4>{tabLabel(tab)} draft</h4>
-              {(tab === "X" || tab === "X thread") && (
-                <label className="thread-option">
-                  <input type="checkbox" checked={tab === "X thread"}
-                    onChange={(event) => setTab(event.target.checked ? "X thread" : "X")} />
-                  Split into an x.com thread
+        >
+          <PostPreviewPanel
+            platform={
+              tab === "LinkedIn"
+                ? "linkedin"
+                : tab === "Threads"
+                  ? "threads"
+                  : "x"
+            }
+            posts={parts}
+            author={previewAuthor}
+            connected={
+              !!(
+                connected ||
+                (tab === "LinkedIn" && linkedInDisplay) ||
+                (isX && xDisplay)
+              ) && allowPublish
+            }
+          />
+        </div>
+        <div className="variant-panel">
+          <h4>{tabLabel(tab)} draft</h4>
+          {(tab === "X" || tab === "X thread") && (
+            <label className="thread-option">
+              <input
+                type="checkbox"
+                checked={tab === "X thread"}
+                onChange={(event) =>
+                  setTab(event.target.checked ? "X thread" : "X")
+                }
+              />
+              Split into an x.com thread
+            </label>
+          )}
+          {allowPublish && (
+            <details className="preview-as">
+              <summary>Preview as</summary>
+              <div className="preview-as-grid">
+                <label>
+                  Preview name
+                  <input
+                    type="text"
+                    value={savedIdentity?.name ?? ""}
+                    placeholder={connected?.name || "Your name"}
+                    autoComplete="off"
+                    onChange={(e) => updateIdentity("name", e.target.value)}
+                  />
                 </label>
-              )}
-        <details className="preview-as">
-          <summary>Preview as</summary>
-          <div className="preview-as-grid">
-            <label>
-              Preview name
-              <input
-                type="text"
-                value={savedIdentity?.name ?? ""}
-                placeholder={connected?.name || "Your name"}
-                autoComplete="off"
-                onChange={(e) => updateIdentity("name", e.target.value)}
-              />
-            </label>
-            <label>
-              Preview handle
-              <input
-                type="text"
-                value={savedIdentity?.handle ?? ""}
-                placeholder={connected?.handle || "yourhandle"}
-                autoComplete="off"
-                onChange={(e) => updateIdentity("handle", e.target.value)}
-              />
-            </label>
-            <label>
-              Preview headline
-              <input
-                type="text"
-                value={savedIdentity?.headline ?? ""}
-                placeholder={connected?.headline || "Your headline"}
-                autoComplete="off"
-                onChange={(e) => updateIdentity("headline", e.target.value)}
-              />
-            </label>
-            <label className="preview-as-wide">
-              Preview avatar URL
-              <input
-                type="url"
-                inputMode="url"
-                value={savedIdentity?.avatar ?? ""}
-                placeholder={connected?.avatar || "https://… (optional)"}
-                autoComplete="off"
-                onChange={(e) => updateIdentity("avatar", e.target.value)}
-              />
-            </label>
-          </div>
-          <div className="preview-as-foot">
-            <small>
-              {connected
-                ? "Blank fields use your connected " + platformLabel + " account. Saved only in this browser."
-                : "Saved only in this browser. Leave blank to preview placeholder details."}
-            </small>
-            {savedIdentity && (
-              <button type="button" className="link-button" onClick={resetIdentity}>
-                Clear preview details
-              </button>
-            )}
-          </div>
-        </details>
-
-        <div className="variant-editor">
-          {parts.map((part, index) => {
-            const m = counts[index];
-            const label = parts.length > 1 ? " part " + (index + 1) : "";
-            return (
-              <div className="variant-part" key={index}>
-                {parts.length > 1 && (
-                  <div className="variant-part-head">
-                    <small>
-                      Part {index + 1} of {parts.length}
-                    </small>
-                    <span className={countClass(m)}>{countLabel(tab, m)}</span>
-                  </div>
-                )}
-                <textarea
-                  aria-label={tabLabel(tab) + label}
-                  rows={parts.length > 1 ? 4 : tab === "LinkedIn" ? 9 : 6}
-                  value={part}
-                  spellCheck
-                  onChange={(e) => updatePart(index, e.target.value)}
-                />
-                {parts.length === 1 && (
-                  <div className="variant-meta">
-                    <span className={countClass(counts[0])}>
-                      {countLabel(tab, counts[0])}
-                    </span>
-                    <span className="variant-hint">
-                      {tab === "LinkedIn"
-                        ? "Plain text with source links."
-                        : "Commit links stay in. Counts use x.com's weighted rules."}
-                    </span>
-                  </div>
-                )}
-                {parts.length > 1 && (
-                  <div className="variant-meta">
-                    <span className="variant-hint">
-                      {tab === "X thread"
-                        ? "Replies stay connected in this order."
-                        : "Posts stay connected in this order."}
-                    </span>
-                    <button
-                      type="button"
-                      className="btn"
-                      disabled={blocked}
-                      onClick={() =>
-                        copyText(
-                          part,
-                          "Copied part " + (index + 1) + " of " + parts.length + ".",
-                        )
-                      }
-                    >
-                      <Copy size={15} /> Copy part {index + 1}
-                    </button>
-                  </div>
+                <label>
+                  Preview handle
+                  <input
+                    type="text"
+                    value={savedIdentity?.handle ?? ""}
+                    placeholder={connected?.handle || "yourhandle"}
+                    autoComplete="off"
+                    onChange={(e) => updateIdentity("handle", e.target.value)}
+                  />
+                </label>
+                <label>
+                  Preview headline
+                  <input
+                    type="text"
+                    value={savedIdentity?.headline ?? ""}
+                    placeholder={connected?.headline || "Your headline"}
+                    autoComplete="off"
+                    onChange={(e) => updateIdentity("headline", e.target.value)}
+                  />
+                </label>
+                <label className="preview-as-wide">
+                  Preview avatar URL
+                  <input
+                    type="url"
+                    inputMode="url"
+                    value={savedIdentity?.avatar ?? ""}
+                    placeholder={connected?.avatar || "https://… (optional)"}
+                    autoComplete="off"
+                    onChange={(e) => updateIdentity("avatar", e.target.value)}
+                  />
+                </label>
+              </div>
+              <div className="preview-as-foot">
+                <small>
+                  {connected
+                    ? "Blank fields use your connected " +
+                      platformLabel +
+                      " account. Saved only in this browser."
+                    : "Saved only in this browser. Leave blank to preview placeholder details."}
+                </small>
+                {savedIdentity && (
+                  <button
+                    type="button"
+                    className="link-button"
+                    onClick={resetIdentity}
+                  >
+                    Clear preview details
+                  </button>
                 )}
               </div>
-            );
-          })}
+            </details>
+          )}
 
-          <div className="variant-actions">
-            {parts.length === 1 && (
+          <div className="variant-editor">
+            {parts.map((part, index) => {
+              const m = counts[index];
+              const label = parts.length > 1 ? " part " + (index + 1) : "";
+              return (
+                <div className="variant-part" key={index}>
+                  {parts.length > 1 && (
+                    <div className="variant-part-head">
+                      <small>
+                        Part {index + 1} of {parts.length}
+                      </small>
+                      <span className={countClass(m)}>{countLabel(m)}</span>
+                    </div>
+                  )}
+                  <textarea
+                    aria-label={tabLabel(tab) + label}
+                    rows={parts.length > 1 ? 4 : tab === "LinkedIn" ? 9 : 6}
+                    value={part}
+                    spellCheck
+                    onChange={(e) => updatePart(index, e.target.value)}
+                  />
+                  {parts.length === 1 && (
+                    <div className="variant-meta">
+                      <span className={countClass(counts[0])}>
+                        {countLabel(counts[0])}
+                      </span>
+                      <span className="variant-hint">
+                        {tab === "LinkedIn"
+                          ? "Plain text with source links."
+                          : tab === "Threads"
+                            ? "Up to 500 characters per post."
+                            : "Links count as 23 characters each."}
+                      </span>
+                    </div>
+                  )}
+                  {parts.length > 1 && (
+                    <div className="variant-meta">
+                      <span className="variant-hint">
+                        {tab === "X thread"
+                          ? "Replies stay connected in this order."
+                          : "Posts stay connected in this order."}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn"
+                        disabled={blocked}
+                        onClick={() =>
+                          copyText(
+                            part,
+                            "Copied part " +
+                              (index + 1) +
+                              " of " +
+                              parts.length +
+                              ".",
+                          )
+                        }
+                      >
+                        <Copy size={15} /> Copy part {index + 1}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+
+            <div className="variant-actions">
+              {parts.length === 1 && (
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={blocked}
+                  onClick={() =>
+                    copyText(parts[0], "Copied " + tabLabel(tab) + " text.")
+                  }
+                >
+                  <Copy size={15} /> Copy text
+                </button>
+              )}
               <button
                 type="button"
                 className="btn"
                 disabled={blocked}
-                onClick={() =>
-                  copyText(parts[0], "Copied " + tabLabel(tab) + " text.")
-                }
+                onClick={openComposer}
               >
-                <Copy size={15} /> Copy text
+                <ExternalLink size={15} /> Open in {tabLabel(tab)}
+                {isChain ? " (part 1)" : ""}
               </button>
+              {canPublishNow && (
+                <button
+                  type="button"
+                  className="btn dark"
+                  disabled={publishing}
+                  onClick={openConfirm}
+                >
+                  <Send size={15} /> Publish to {platformLabel}
+                </button>
+              )}
+            </div>
+
+            {isChain && (
+              <p className="variant-hint">
+                Open the first post, then paste the remaining parts as replies.
+              </p>
             )}
-            <button
-              type="button"
-              className="btn"
-              disabled={blocked}
-              onClick={openComposer}
+
+            {blockingMessage && (
+              <p className="variant-blocker" role="alert">
+                <AlertTriangle size={15} aria-hidden="true" /> {blockingMessage}
+              </p>
+            )}
+
+            <p
+              className={
+                "variant-status" +
+                (activeStatus?.kind === "error" ? " is-error" : "")
+              }
+              role="status"
             >
-              <ExternalLink size={15} /> Open in {tabLabel(tab)}{isChain ? " (part 1)" : ""}
-            </button>
-            {canPublishNow && (
-              <button
-                type="button"
-                className="btn dark"
-                disabled={publishing}
-                onClick={openConfirm}
-              >
-                <Send size={15} /> Publish to {platformLabel}
-              </button>
+              {activeStatus?.text || ""}
+            </p>
+
+            {tab === "LinkedIn" &&
+              canPost &&
+              linkedInStatus?.connected &&
+              linkedInStatus.publishEnabled &&
+              linkedInStatus.id &&
+              parts.length === 1 && (
+                <LinkedInPublish
+                  key={JSON.stringify([linkedInText, linkedInStatus?.id])}
+                  text={linkedInText}
+                  status={linkedInStatus}
+                  statusError={linkedInError}
+                  onRefresh={onLinkedInRefresh}
+                />
+              )}
+            {tab === "X" &&
+              canPost &&
+              xStatus?.connected &&
+              xStatus.publishing &&
+              xStatus.id &&
+              parts.length === 1 && (
+                <XPublish
+                  key={JSON.stringify([xText, xStatus.id])}
+                  text={xText}
+                  status={xStatus}
+                  statusError={xError}
+                  onRefresh={onXRefresh}
+                />
+              )}
+
+            {needsPublishTags && (
+              <p className="variant-hint">
+                Direct posting requires the hackathon tags. You can still copy
+                this version or open the composer.
+              </p>
+            )}
+            {!allowPublish && (
+              <p className="variant-hint">
+                Sample drafts stay in the sample. Copy a version to use it
+                elsewhere.
+              </p>
+            )}
+            {savedTabResult && (
+              <PublishResultPanel
+                result={savedTabResult}
+                publishing={publishing}
+                connected={connected}
+                onDismiss={() =>
+                  setResults((old) => ({ ...old, [tab]: undefined }))
+                }
+                onResume={() => resumePublish(savedTabResult)}
+                onStorePrefill={() => storeRadarPrefill(savedTabResult)}
+              />
             )}
           </div>
-
-          {isChain && (
-            <p className="variant-hint">
-              {tab === "X thread"
-                ? "x.com's composer opens with part 1 only. Paste each later part as a connected reply there. Direct posting here sends a single x.com post, so turn off splitting to post one post."
-                : "Threads' composer opens with part 1 only. Paste each later part as a connected reply there, or publish the whole chain here."}
-            </p>
-          )}
-
-          {blockingMessage && (
-            <p className="variant-blocker" role="alert">
-              <AlertTriangle size={15} aria-hidden="true" /> {blockingMessage}
-            </p>
-          )}
-
-          <p
-            className={
-              "variant-status" +
-              (activeStatus?.kind === "error" ? " is-error" : "")
-            }
-            role="status"
-          >
-            {activeStatus?.text || ""}
-          </p>
-
-          {(tab === "X" || tab === "X thread") && (
-            <CostNote parts={parts} />
-          )}
-
-          {!allowPublish ? (
-            <p className="variant-hint">
-              Sample drafts stay in the sample. Leave the sample to publish
-              directly from here; copy or open a composer in the meantime.
-            </p>
-          ) : tab === "LinkedIn" || legacyX ? null : accounts === null ? (
-            <p className="variant-hint">
-              {accountsError
-                ? "Could not check social connections. Reload the page to try again."
-                : "Checking social connections…"}
-            </p>
-          ) : !connected ? (
-            <p className="variant-hint">
-              {configured
-                ? "Connect " +
-                  platformLabel +
-                  " above to publish directly from here."
-                : "Direct publishing to " +
-                  platformLabel +
-                  " is not configured on this server. Copy or open the composer instead."}
-            </p>
-          ) : !configured ? (
-            <p className="variant-hint">
-              Direct publishing to {platformLabel} is not configured on this
-              server.
-            </p>
-          ) : null}
-
-          {savedTabResult && (
-            <PublishResultPanel
-              result={savedTabResult}
-              publishing={publishing}
-              connected={connected}
-              onDismiss={() =>
-                setResults((old) => ({ ...old, [tab]: undefined }))
-              }
-              onResume={() => resumePublish(savedTabResult)}
-              onStorePrefill={() => storeRadarPrefill(savedTabResult)}
-            />
-          )}
         </div>
-            </div>
-          </details>
-        </section>,
-        toolsSlot,
-      )}
-
+      </div>
       {confirming && (
         <div
           className="confirm-backdrop"
@@ -1010,7 +999,9 @@ export function Variants({
                   <span>
                     {confirming.account.name}
                     {confirming.account.handle
-                      ? " (@" + confirming.account.handle.replace(/^@/, "") + ")"
+                      ? " (@" +
+                        confirming.account.handle.replace(/^@/, "") +
+                        ")"
                       : ""}
                   </span>
                 </dd>
@@ -1025,9 +1016,13 @@ export function Variants({
                   <li key={index}>
                     <small>
                       {confirming.parts.length > 1
-                        ? "Part " + (index + 1) + " of " + confirming.parts.length + " · "
+                        ? "Part " +
+                          (index + 1) +
+                          " of " +
+                          confirming.parts.length +
+                          " · "
                         : ""}
-                      {countLabel(confirming.tab, m)}
+                      {countLabel(m)}
                     </small>
                     <pre>{part}</pre>
                   </li>
@@ -1035,9 +1030,6 @@ export function Variants({
               })}
             </ol>
 
-            {(confirming.tab === "X" || confirming.tab === "X thread") && (
-              <CostNote parts={confirming.parts} />
-            )}
             {confirming.parts.length > 1 && (
               <p className="confirm-warning">
                 {confirming.label} posts these in order as connected replies. If
@@ -1098,11 +1090,7 @@ function PublishResultPanel({
     const first = result.posted[0];
     const radarLink =
       first && safeUrl(first.url) ? (
-        <Link
-          href="/radar?log=1"
-          className="btn dark"
-          onClick={onStorePrefill}
-        >
+        <Link href="/radar?log=1" className="btn dark" onClick={onStorePrefill}>
           Log in Ping Radar
         </Link>
       ) : null;
@@ -1220,11 +1208,13 @@ function PublishResultPanel({
               <RotateCcw size={15} />{" "}
               {publishing
                 ? "Resuming…"
-                : "Resume remaining " + remaining + (remaining === 1 ? " part" : " parts")}
+                : "Resume remaining " +
+                  remaining +
+                  (remaining === 1 ? " part" : " parts")}
             </button>
           ) : (
             <p className="variant-hint">
-              Reconnect {result.label} above, then resume.
+              Reconnect {result.label}, then resume.
             </p>
           )}
           <button type="button" className="link-button" onClick={onDismiss}>
@@ -1244,7 +1234,7 @@ function PublishResultPanel({
       <p>{result.error}</p>
       {result.reconnect && (
         <p className="variant-hint">
-          Reconnect {result.label} above, then try again.
+          Reconnect {result.label}, then try again.
         </p>
       )}
       {postedLinks}

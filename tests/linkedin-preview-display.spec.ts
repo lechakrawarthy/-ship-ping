@@ -13,10 +13,11 @@ for (const width of [1366, 390]) {
     } }));
     await page.goto("/studio");
     const cards = page.locator(".social-grid .social-card");
-    await expect(cards).toHaveCount(3);
+    await expect(cards).toHaveCount(1);
     await expect(page.locator('.social-card[data-platform="linkedin"]')).toContainText("Connected as Example Member");
     await page.getByLabel("Voice note or typed update").fill("A build update.");
     await page.getByRole("button", { name: "Format draft" }).click();
+    await page.locator(".share-draft > summary").click();
     await page.locator(".variant-tabs").getByRole("tab", { name: "LinkedIn" }).click();
     const preview = page.getByRole("region", { name: "LinkedIn preview" });
     await expect(preview.locator("article")).toContainText("Example Member");

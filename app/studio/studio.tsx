@@ -4,7 +4,7 @@ import { ShareStory } from "./share-story";
 import Markdown from "react-markdown";
 import { provider } from "./provider";
 import { Narrator } from "./narrator";
-import { Variants } from "./variants";
+import dynamic from "next/dynamic";
 import { SocialPanel, type SocialNotice } from "./social-panel";
 import LinkedInConnect, {
   type LinkedInDisplay,
@@ -19,6 +19,10 @@ import {
   ArrowRight,
   GitBranch,
   SquarePen,
+  Trash2,
+  ChevronDown,
+  Share2,
+  ExternalLink,
   Mic,
   Check,
 } from "lucide-react";
@@ -46,6 +50,13 @@ const first = {
   sha: "c77df2b",
   url: "https://github.com/lechakrawarthy/-ship-ping/commit/c77df2b",
 };
+const Variants = dynamic(
+  () => import("./variants").then((mod) => mod.Variants),
+  {
+    loading: () => <p role="status">Preparing previews…</p>,
+  },
+);
+
 const SOCIAL_LABEL: Record<SocialPlatform, string> = {
   x: "x.com",
   linkedin: "LinkedIn",
@@ -133,6 +144,7 @@ export default function Studio({
   const [message, say] = useState("");
   const [status, notify] = useState("");
   const [ready, start] = useState(false);
+  const [previewLoaded, loadPreview] = useState(false);
   const [editedPlatforms, setEditedPlatforms] = useState("");
   function canReplaceDraft() {
     if (!editedPlatforms) return true;
@@ -143,7 +155,7 @@ export default function Studio({
   const [accounts, setAccounts] = useState<AccountsResponse["accounts"] | null>(
     null,
   );
-  const [accountsError, setAccountsError] = useState(false);
+
   const [socialNotice, setSocialNotice] = useState<SocialNotice | null>(null);
   const [disconnecting, setDisconnecting] = useState<SocialPlatform | null>(
     null,
@@ -156,11 +168,9 @@ export default function Studio({
       if (!data || typeof data !== "object" || !data.accounts)
         throw Error("Unexpected social accounts response.");
       setAccounts(data.accounts);
-      setAccountsError(false);
       return data.accounts;
     } catch {
       setAccounts(null);
-      setAccountsError(true);
       if (announce)
         setSocialNotice({
           kind: "error",
@@ -405,6 +415,12 @@ export default function Studio({
   const issues = event ? checkTags(draft) : [];
   const evidence = [note, ...chosen.map((c) => c.title)].join("\n");
   const unsafe = secret(draft) || secret(note);
+  useEffect(() => {
+    if (!draft.trim()) {
+      setEditedPlatforms("");
+      loadPreview(false);
+    }
+  }, [draft]);
   const [language, selectLanguage] = useState<Target>("hi-IN");
   const original = book.english;
   const savedLanguages = Object.keys(book.copies) as Target[];
@@ -488,7 +504,7 @@ export default function Studio({
                 : "Try a sample draft. Changes here are temporary."
               : live
                 ? "Your chosen inputs go to Sarvam. Drafts stay in this browser."
-                : "Type or record for playback. Connect your own key for AI."}
+                : "Type an update or connect Sarvam for transcription and AI drafts."}
           </p>
         </div>
         {!demo &&
@@ -532,56 +548,6 @@ export default function Studio({
             </details>
           ))}
       </div>
-      <SocialPanel
-        accounts={accounts}
-        accountsError={accountsError}
-        notice={socialNotice}
-        busyPlatform={disconnecting}
-        onDisconnect={disconnectSocial}
-        onDismissNotice={() => setSocialNotice(null)}
-        xCard={
-          !demo ? (
-            <XConnect
-              status={xStatus}
-              statusError={xError}
-              onRefresh={loadXStatus}
-              onDisconnect={() => setSocialNotice(null)}
-              onDisconnected={() =>
-                setSocialNotice({
-                  kind: "ok",
-                  text: "x.com disconnected on this browser.",
-                })
-              }
-            />
-          ) : (
-            <div className="social-card" data-platform="x">
-              <strong>x.com</strong>
-              <p>Sample account</p>
-            </div>
-          )
-        }
-        linkedinCard={
-          !demo ? (
-            <LinkedInConnect
-              status={linkedInStatus}
-              statusError={linkedInError}
-              onRefresh={loadLinkedInStatus}
-              onDisconnect={() => setSocialNotice(null)}
-              onDisconnected={() =>
-                setSocialNotice({
-                  kind: "ok",
-                  text: "LinkedIn disconnected on this browser.",
-                })
-              }
-            />
-          ) : (
-            <div className="social-card" data-platform="linkedin">
-              <strong>LinkedIn</strong>
-              <p>Sample account</p>
-            </div>
-          )
-        }
-      />
       <div className="panels">
         <section className="panel">
           <h3>
@@ -629,7 +595,7 @@ export default function Studio({
             <div className="row">
               <input
                 aria-label="Public GitHub repository"
-                placeholder="owner/repository (optional)"
+                placeholder="owner/repository"
                 value={repo}
                 onChange={(e) => {
                   changeRepo(e.target.value);
@@ -733,294 +699,329 @@ export default function Studio({
             <SquarePen />
             3. Review and copy
           </h3>
-          <button type="button" className="btn" onClick={()=>{
- const tools=document.querySelector<HTMLDetailsElement>("#draft-tools-slot details")
- if(!tools)return
- tools.open=true
- tools.scrollIntoView({block:"start"});
- (tools.querySelector<HTMLElement>("#draft")??tools.querySelector("summary"))?.focus({preventScroll:true})
-}}>Edit, translate and copy ↓</button>
-          <Variants
-            text={draft}
-            accounts={accounts}
-            linkedInDisplay={linkedInDisplay}
-            accountsError={accountsError}
-            linkedInStatus={linkedInStatus}
-            linkedInError={linkedInError}
-            onLinkedInRefresh={loadLinkedInStatus}
-            xDisplay={xDisplay}
-            xStatus={xStatus}
-            xError={xError}
-            onXRefresh={loadXStatus}
-            allowPublish={!demo}
-            onAccountsChanged={() => loadAccounts(true)}
-            onPlatformEditsChange={setEditedPlatforms}
-            markdown={
-              <>
-                <div className="row switch">
-                  <button
-                    aria-pressed={!preview}
-                    onClick={() => showPreview(false)}
-                  >
-                    Edit
-                  </button>
-                  <button
-                    aria-pressed={preview}
-                    onClick={() => showPreview(true)}
-                  >
-                    Rendered preview
-                  </button>
-                  <small>{draft.length} chars</small>
-                </div>
-                {preview ? (
-                  <div className="rendered">
-                    {draft ? (
-                      <Markdown
-                        skipHtml
-                        components={{
-                          img: () => null,
-                          a: ({ href, children }) =>
-                            href?.startsWith("https://") ? (
-                              <a href={href} target="_blank" rel="noreferrer">
-                                {children}
-                              </a>
-                            ) : (
-                              <span>{children}</span>
-                            ),
-                        }}
-                      >
-                        {draft}
-                      </Markdown>
-                    ) : (
-                      <p>
-                        Generate a draft or write in Markdown to preview it.
+          <div className="row switch">
+            <button aria-pressed={!preview} onClick={() => showPreview(false)}>
+              Edit
+            </button>
+            <button aria-pressed={preview} onClick={() => showPreview(true)}>
+              Rendered preview
+            </button>
+            <small>{draft.length} chars</small>
+          </div>
+          {preview ? (
+            <div className="rendered">
+              {draft ? (
+                <Markdown
+                  skipHtml
+                  components={{
+                    img: () => null,
+                    a: ({ href, children }) =>
+                      href?.startsWith("https://") ? (
+                        <a href={href} target="_blank" rel="noreferrer">
+                          {children}
+                        </a>
+                      ) : (
+                        <span>{children}</span>
+                      ),
+                  }}
+                >
+                  {draft}
+                </Markdown>
+              ) : (
+                <p>Generate a draft or write in Markdown to preview it.</p>
+              )}
+            </div>
+          ) : (
+            <textarea
+              disabled={!!busy}
+              id="draft"
+              aria-label="Draft"
+              placeholder="Your editable post will appear here."
+              value={draft}
+              onChange={(e) => {
+                if (!canReplaceDraft()) return;
+                edit(e.target.value);
+                say("");
+              }}
+            />
+          )}
+          {(live || savedLanguages.length > 0) && (
+            <fieldset disabled={!!busy} className="translation">
+              {savedLanguages.length > 0 && (
+                <>
+                  <div className="edition-tabs">
+                    <strong>
+                      Editing {book.active ? languages[book.active] : "English"}
+                    </strong>
+                    {book.active && (
+                      <button onClick={() => switchView(null)}>
+                        Restore English
+                      </button>
+                    )}
+                    {savedLanguages
+                      .filter((id) => id !== book.active)
+                      .map((id) => (
+                        <button
+                          key={id}
+                          aria-label={"Open " + languages[id]}
+                          onClick={() => switchView(id)}
+                        >
+                          {languages[id]}
+                          {book.copies[id]?.source !== original ? " *" : ""}
+                        </button>
+                      ))}
+                  </div>
+                  {book.active &&
+                    book.copies[book.active]?.source !== original && (
+                      <p role="alert">
+                        English has changed. This saved translation uses an
+                        earlier draft.
                       </p>
                     )}
-                  </div>
-                ) : (
-                  <textarea
-                    disabled={!!busy}
-                    id="draft"
-                    aria-label="Draft"
-                    placeholder="Your editable post will appear here."
-                    value={draft}
-                    onChange={(e) => {
-                      if (!canReplaceDraft()) return;
-                      edit(e.target.value);
-                      say("");
-                    }}
-                  />
-                )}
-                {(live || savedLanguages.length > 0) && (
-                  <fieldset disabled={!!busy} className="translation">
-                    {savedLanguages.length > 0 && (
-                      <>
-                        <div className="edition-tabs">
-                          <strong>
-                            Editing{" "}
-                            {book.active ? languages[book.active] : "English"}
-                          </strong>
-                          {book.active && (
-                            <button onClick={() => switchView(null)}>
-                              Restore English
-                            </button>
-                          )}
-                          {savedLanguages
-                            .filter((id) => id !== book.active)
-                            .map((id) => (
-                              <button
-                                key={id}
-                                aria-label={"Open " + languages[id]}
-                                onClick={() => switchView(id)}
-                              >
-                                {languages[id]}
-                                {book.copies[id]?.source !== original
-                                  ? " *"
-                                  : ""}
-                              </button>
-                            ))}
-                        </div>
-                        {book.active &&
-                          book.copies[book.active]?.source !== original && (
-                            <p role="alert">
-                              English has changed. This saved translation uses
-                              an earlier draft.
-                            </p>
-                          )}
-                        {!live && (
-                          <p>Connect Sarvam to create new translations.</p>
-                        )}
-                      </>
-                    )}
-                    {live && (
-                      <>
-                        <div className="row">
-                          <select
-                            aria-label="Translate English to"
-                            value={language}
-                            onChange={(e) =>
-                              selectLanguage(e.target.value as Target)
-                            }
-                          >
-                            {Object.entries(languages).map(([id, name]) => (
-                              <option key={id} value={id}>
-                                {name}
-                              </option>
-                            ))}
-                          </select>
-                          <button
-                            className="btn"
-                            disabled={
-                              !original.trim() || secret(original) || unsafe
-                            }
-                            onClick={translate}
-                          >
-                            {busy === "Translating"
-                              ? "Translating…"
-                              : "Translate"}
-                          </button>
-                        </div>
-                        <p>
-                          English →{" "}
-                          {languages[language as keyof typeof languages]} ·
-                          Mayura ·{" "}
-                          {segments(original).filter((p) => p.translate).length}{" "}
-                          passages · Up to 8 passages of 1,000 characters.
-                          Always translated from English.
-                        </p>
-                      </>
-                    )}
-                    {book.active && (
-                      <details>
-                        <summary>Compare with original</summary>
-                        <p style={{ whiteSpace: "pre-wrap" }}>{original}</p>
-                      </details>
-                    )}
-                  </fieldset>
-                )}
-                {recorded && (
-                  <fieldset disabled={!!busy}>
-                    <Recorded
-                      valid={
-                        draft === recordedDraft &&
-                        note === recordedNote &&
-                        event &&
-                        JSON.stringify(chosen) === JSON.stringify(commits)
-                      }
-                      apply={(s) => {
-                        if (canReplaceDraft()) replace(editions(s));
-                      }}
-                      reset={() => {
-                        if (!canReplaceDraft()) return;
-                        write(recordedNote);
-                        choose(commits);
-                        list(commits);
-                        changeRepo("lechakrawarthy/-ship-ping");
-                        toggle(true);
-                        replace(editions(recordedDraft));
-                      }}
-                    />
-                  </fieldset>
-                )}
-                {live && draft.trim() && evidence.trim() && !unsafe && (
-                  <Review
-                    key={JSON.stringify([draft, evidence])}
-                    draft={draft}
-                    source={evidence}
-                    disabled={!!busy}
-                    check={ai.check}
-                    apply={(s) => {
-                      if (canReplaceDraft()) replace(revise(book, s));
-                    }}
-                  />
-                )}
-                {live && draft && !unsafe && (
-                  <Narrator key={draft} text={draft} speak={ai.narrate} />
-                )}
-                {chosen.length > 0 && draft.trim() && !unsafe && (
-                  <ShareStory
-                    key={JSON.stringify([draft, chosen])}
-                    chosen={chosen}
-                    draft={draft}
-                  />
-                )}
-                {unsafe ? (
-                  <p role="alert">
-                    Remove possible credentials from your note or draft.
-                  </p>
-                ) : draft && event ? (
-                  <p>
-                    {issues.length ? (
-                      "Include exactly once: " + issues.join(" ")
-                    ) : (
-                      <>
-                        <Check size={15} /> All event tags present
-                      </>
-                    )}
-                  </p>
-                ) : null}
-                <div className="row">
-                  <button
-                    className="btn dark"
-                    onClick={copy}
-                    disabled={
-                      !!busy || unsafe || !draft.trim() || !!issues.length
-                    }
-                  >
-                    <Copy size={17} /> Copy Markdown
-                  </button>
-                  {backup && previous && (
-                    <button
-                      disabled={!!busy}
-                      onClick={() => {
-                        if (!canReplaceDraft()) return;
-                        replace(backup);
-                        say("Restored previous version.");
-                      }}
+                  {!live && <p>Connect Sarvam to create new translations.</p>}
+                </>
+              )}
+              {live && (
+                <>
+                  <div className="row">
+                    <select
+                      aria-label="Translate English to"
+                      value={language}
+                      onChange={(e) => selectLanguage(e.target.value as Target)}
                     >
-                      Restore previous
+                      {Object.entries(languages).map(([id, name]) => (
+                        <option key={id} value={id}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      className="btn"
+                      disabled={!original.trim() || secret(original) || unsafe}
+                      onClick={translate}
+                    >
+                      {busy === "Translating" ? "Translating…" : "Translate"}
                     </button>
-                  )}
-                </div>
-                <p role="status">{message}</p>
-                {!demo && (
-                  <button
-                    disabled={!!busy}
-                    onClick={() => {
-                      if (
-                        !window.confirm(
-                          "Clear your note, drafts, translations and selected commits on this device? Your Radar journal stays intact.",
-                        )
-                      )
-                        return;
-                      try {
-                        sessionStorage.removeItem("ping-v1");
-                        localStorage.removeItem("ping-v1");
-                        location.reload();
-                      } catch {
-                        say(
-                          "Storage unavailable. Clear site data in your browser.",
-                        );
-                      }
-                    }}
-                  >
-                    Clear Studio data
-                  </button>
-                )}
-                <Link
-                  href={draft && !demo && !unsafe ? "/radar?draft=1" : "/radar"}
-                >
-                  Ping Radar · Log a published post →
-                </Link>
-                <a href="https://dev.to/new" target="_blank" rel="noreferrer">
-                  Open DEV editor ↗
-                </a>
-              </>
-            }
-          />
+                  </div>
+                  <p>
+                    English → {languages[language as keyof typeof languages]} ·
+                    Mayura ·{" "}
+                    {segments(original).filter((p) => p.translate).length}{" "}
+                    passages · Up to 8 passages of 1,000 characters. Always
+                    translated from English.
+                  </p>
+                </>
+              )}
+              {book.active && (
+                <details>
+                  <summary>Compare with original</summary>
+                  <p style={{ whiteSpace: "pre-wrap" }}>{original}</p>
+                </details>
+              )}
+            </fieldset>
+          )}
+          {recorded && (
+            <fieldset disabled={!!busy}>
+              <Recorded
+                valid={
+                  draft === recordedDraft &&
+                  note === recordedNote &&
+                  event &&
+                  JSON.stringify(chosen) === JSON.stringify(commits)
+                }
+                apply={(s) => {
+                  if (canReplaceDraft()) replace(editions(s));
+                }}
+                reset={() => {
+                  if (!canReplaceDraft()) return;
+                  write(recordedNote);
+                  choose(commits);
+                  list(commits);
+                  changeRepo("lechakrawarthy/-ship-ping");
+                  toggle(true);
+                  replace(editions(recordedDraft));
+                }}
+              />
+            </fieldset>
+          )}
+          {live && draft.trim() && evidence.trim() && !unsafe && (
+            <Review
+              key={JSON.stringify([draft, evidence])}
+              draft={draft}
+              source={evidence}
+              disabled={!!busy}
+              check={ai.check}
+              apply={(s) => {
+                if (canReplaceDraft()) replace(revise(book, s));
+              }}
+            />
+          )}
+          {live && draft && !unsafe && (
+            <Narrator key={draft} text={draft} speak={ai.narrate} />
+          )}
+          {chosen.length > 0 && draft.trim() && !unsafe && (
+            <ShareStory
+              key={JSON.stringify([draft, chosen])}
+              chosen={chosen}
+              draft={draft}
+            />
+          )}
+          {unsafe ? (
+            <p role="alert">
+              Remove possible credentials from your note or draft.
+            </p>
+          ) : draft && event ? (
+            <p>
+              {issues.length ? (
+                "Include exactly once: " + issues.join(" ")
+              ) : (
+                <>
+                  <Check size={15} /> All event tags present
+                </>
+              )}
+            </p>
+          ) : null}
+          <div className="row draft-actions">
+            <button
+              className="btn dark"
+              onClick={copy}
+              disabled={!!busy || unsafe || !draft.trim() || !!issues.length}
+            >
+              <Copy size={17} /> Copy Markdown
+            </button>
+            {draft.trim() && !unsafe && (
+              <a
+                className="btn"
+                href="https://dev.to/new"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Open DEV editor <ExternalLink size={15} />
+              </a>
+            )}
+            {backup && previous && (
+              <button
+                className="btn"
+                disabled={!!busy}
+                onClick={() => {
+                  if (!canReplaceDraft()) return;
+                  replace(backup);
+                  say("Restored previous version.");
+                }}
+              >
+                Restore previous
+              </button>
+            )}
+          </div>
+          <p role="status">{message}</p>
         </section>
       </div>
-      <div id="draft-tools-slot" />
+      {draft.trim() && (
+        <details
+          hidden={unsafe}
+          className="share-draft"
+          onToggle={(e) => {
+            if (e.currentTarget.open) loadPreview(true);
+          }}
+        >
+          <summary>
+            <Share2 size={19} aria-hidden="true" />
+            <span>
+              Social previews
+              <small>Adapt your draft for LinkedIn, X or Threads</small>
+            </span>
+            <ChevronDown size={19} aria-hidden="true" />
+          </summary>
+          {previewLoaded && (
+            <Variants
+              text={draft}
+              accounts={accounts}
+              linkedInDisplay={linkedInDisplay}
+              linkedInStatus={linkedInStatus}
+              linkedInError={linkedInError}
+              onLinkedInRefresh={loadLinkedInStatus}
+              xDisplay={xDisplay}
+              xStatus={xStatus}
+              xError={xError}
+              onXRefresh={loadXStatus}
+              allowPublish={!demo}
+              onAccountsChanged={() => loadAccounts(true)}
+              onPlatformEditsChange={setEditedPlatforms}
+              requireTags={event}
+            />
+          )}
+        </details>
+      )}
+      {!demo && (
+        <SocialPanel
+          accounts={accounts}
+          notice={socialNotice}
+          busyPlatform={disconnecting}
+          onDisconnect={disconnectSocial}
+          onDismissNotice={() => setSocialNotice(null)}
+          xCard={
+            xStatus?.configured && (
+              <XConnect
+                status={xStatus}
+                statusError={xError}
+                onRefresh={loadXStatus}
+                onDisconnect={() => setSocialNotice(null)}
+                onDisconnected={() =>
+                  setSocialNotice({
+                    kind: "ok",
+                    text: "x.com disconnected on this browser.",
+                  })
+                }
+              />
+            )
+          }
+          linkedinCard={
+            linkedInStatus?.configured && (
+              <LinkedInConnect
+                status={linkedInStatus}
+                statusError={linkedInError}
+                onRefresh={loadLinkedInStatus}
+                onDisconnect={() => setSocialNotice(null)}
+                onDisconnected={() =>
+                  setSocialNotice({
+                    kind: "ok",
+                    text: "LinkedIn disconnected on this browser.",
+                  })
+                }
+              />
+            )
+          }
+        />
+      )}
+      <div className="studio-footer">
+        <Link href={draft && !demo && !unsafe ? "/radar?draft=1" : "/radar"}>
+          Ping Radar · Log a published post →
+        </Link>
+        {!demo && (note || draft || repo || chosen.length || backup) && (
+          <button
+            type="button"
+            className="reset-studio"
+            disabled={!!busy}
+            onClick={() => {
+              if (
+                !window.confirm(
+                  "Clear your note, drafts, translations and selected commits on this device? Your Radar journal stays intact.",
+                )
+              )
+                return;
+              try {
+                sessionStorage.removeItem("ping-v1");
+                localStorage.removeItem("ping-v1");
+                location.reload();
+              } catch {
+                say("Storage unavailable. Clear site data in your browser.");
+              }
+            }}
+          >
+            <Trash2 size={15} /> Start over
+          </button>
+        )}
+      </div>
     </main>
   );
 }

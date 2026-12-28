@@ -36,7 +36,7 @@ test("offline and partial failures never replace the editor or persist a key", a
 }) => {
   test.skip(!process.env.PREVIEW_URL, "direct key mode");
   await page.goto("/studio");
-  await page.getByText("Connect Sarvam").click();
+  await page.getByText("Connect Sarvam", { exact: true }).click();
   await page.getByLabel("Sarvam API key").fill("test_session_key");
   await page.getByRole("button", { name: "Connect", exact: true }).click();
   const draft = page.locator("#draft"),
@@ -69,6 +69,6 @@ test("offline and partial failures never replace the editor or persist a key", a
     "test_session_key",
   );
   page.once("dialog", (d) => d.accept());
-  await page.getByText("Clear Studio data").click();
+  await page.getByRole("button", {name: "Start over", exact: true}).click();
   await expect(draft).toHaveValue("");
 });

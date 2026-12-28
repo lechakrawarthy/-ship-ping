@@ -130,6 +130,7 @@ async function loadDraft(page: Page, draft: string) {
   await expect(page.locator("#draft")).toBeVisible();
   await expect(page.locator("#draft")).toHaveValue(/placeholder/);
   await page.locator("#draft").fill(draft);
+  await page.locator(".share-draft > summary").click();
   await expect(page.locator(".variants")).toBeVisible();
   await page.getByRole("tab", { name: "LinkedIn", exact: true }).click();
 }
@@ -370,9 +371,7 @@ test("connected x.com publish: confirm dialog, double-click guard, success and d
   );
   await expect(xp.locator("article img")).toHaveCount(0);
   await expect(xp.locator("article > div:first-child > span")).toHaveText("A");
-  await expect(page.getByTestId("x-cost")).toContainText(
-    "Estimated x.com API cost: $0.015",
-  );
+  await expect(page.getByText(/Estimated x.com API cost/)).toHaveCount(0);
   const publishButton = page.getByRole("button", { name: "Post to x.com" });
   await expect(publishButton).toBeVisible();
   const xValue = await page.locator('textarea[aria-label="x.com"]').inputValue();
@@ -709,7 +708,7 @@ test("expired connection on publish asks to reconnect, refreshes accounts and hi
     "Your Threads connection expired. Reconnect Threads and try again.",
   );
   await expect(result).toContainText(
-    "Reconnect Threads above, then try again.",
+    "Reconnect Threads, then try again.",
   );
   await expect(result.getByRole("button", { name: /Resume/ })).toHaveCount(0);
 
@@ -721,9 +720,7 @@ test("expired connection on publish asks to reconnect, refreshes accounts and hi
   await expect(
     page.getByRole("button", { name: "Publish to Threads" }),
   ).toHaveCount(0);
-  await expect(
-    page.getByText("Connect Threads above to publish directly from here."),
-  ).toBeVisible();
+  await expect(page.getByRole("button", {name: "Copy text"})).toBeEnabled();
   await result.getByRole("button", { name: "Dismiss" }).click();
   await expect(page.locator(".publish-result")).toHaveCount(0);
   expect(requests).toBe(1);
@@ -904,9 +901,9 @@ test("OAuth notices, Connect buttons, disconnect and demo isolation", async ({
   await page.goto("/studio?demo=1");
   await expect(page.locator("#draft")).toBeVisible();
   await expect(page.locator("#draft")).toHaveValue(/Tanglish/);
+  await page.locator(".share-draft > summary").click();
   await expect(page.locator(".variants")).toBeVisible();
-  await expect(page.locator(".social-panel")).toContainText("Sample account");
-  await expect(page.locator(".social-panel")).not.toContainText("Asha Rao");
+  await expect(page.locator(".social-panel")).toHaveCount(0);
   await openTab(page, "Threads");
   await expect(page.getByRole("button", { name: /Publish to/ })).toHaveCount(0);
   await expect(

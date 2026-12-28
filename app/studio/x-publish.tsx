@@ -181,7 +181,7 @@ export default function XPublish({
           <p>{result.error}</p>
           {result.reconnect && (
             <p className="variant-hint">
-              Reconnect x.com above, then try again.
+              Reconnect x.com, then try again.
             </p>
           )}
           <div className="publish-result-actions">
@@ -198,40 +198,7 @@ export default function XPublish({
     </>
   );
 
-  if (!status.configured)
-    return (
-      <div className="x-publish">
-        <p className="variant-hint">
-          {status.missing?.length
-            ? "x.com setup is incomplete on this server (" +
-              status.missing.join(", ") +
-              "). Copy or open the composer instead."
-            : "x.com is not set up on this server. Copy or open the composer instead."}
-        </p>
-      </div>
-    );
-
-  if (!status.connected || !status.id)
-    return (
-      <div className="x-publish">
-        <p className="variant-hint">
-          Connect x.com above to post directly from here. Copy and open composer
-          still work without connecting.
-        </p>
-        {resultView}
-      </div>
-    );
-
-  if (status.publishing !== true)
-    return (
-      <div className="x-publish">
-        <p className="variant-hint">
-          Direct posting to x.com is turned off for this account on this server.
-          Copy or open the composer instead.
-        </p>
-        {resultView}
-      </div>
-    );
+  if (!status.configured || !status.connected || !status.id || !status.publishing) return null;
 
   const accountName = status.name || "x.com account";
   const cost = xCostEstimate([text]);

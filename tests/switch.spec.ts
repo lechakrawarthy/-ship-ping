@@ -1,13 +1,9 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 test.use({
   channel: "chrome",
   baseURL: process.env.PREVIEW_URL || "http://127.0.0.1:3123",
 });
-async function openTools(page: Page) {
-  const closed = page.locator(".draft-tools > details:not([open])");
-  await expect(page.locator(".draft-tools > details")).toBeAttached();
-  if (await closed.count()) await closed.locator(":scope > summary").click();
-}
+
 test("English stays the source across all targets, edits, failures and reload", async ({
   page,
 }) => {
@@ -33,11 +29,11 @@ test("English stays the source across all targets, edits, failures and reload", 
   );
   await page.goto("/studio");
   if (hosted) {
-    await page.getByText("Connect Sarvam").click();
+    await page.getByText("Connect Sarvam", { exact: true }).click();
     await page.getByLabel("Sarvam API key").fill("temporary_test_credential");
     await page.getByRole("button", { name: "Connect", exact: true }).click();
   }
-  await openTools(page);
+  await expect(page.locator("#draft")).toBeVisible();
   const draft = page.locator("#draft"),
     select = page.getByLabel("Translate English to");
   const go = async (lang: string) => {
@@ -77,7 +73,7 @@ test("English stays the source across all targets, edits, failures and reload", 
   await expect(page.getByText(/429|Rate limit/).first()).toBeVisible();
   await expect(draft).toHaveValue("Changed");
   await page.reload();
-  await openTools(page);
+  await expect(page.locator("#draft")).toBeVisible();
   await expect(draft).toHaveValue("Changed");
   await page.getByRole("button", { name: "Open Malayalam" }).click();
   await expect(draft).toHaveValue("എന്റെ കുറിപ്പ്");

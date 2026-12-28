@@ -19,6 +19,8 @@ test("connected account details appear in each preview", async ({ page }) => {
     name: "linkedin Example", headline: "Developer", avatar: null,
   } }));
   await page.goto("/studio");
+  await page.locator("#draft").fill("A sample update.");
+  await page.locator(".share-draft > summary").click();
   const tabs = page.locator(".variant-tabs");
   for (const [label, id] of [["x.com", "x"], ["LinkedIn", "linkedin"], ["Threads", "threads"]] as const) {
     await tabs.getByRole("tab", { name: label, exact: true }).click();
