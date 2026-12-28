@@ -2,13 +2,34 @@
 
 **You ship the code. We ping the world.**
 
-[Watch the 37-second demo](https://ship-ping.vercel.app/demo.mp4) · A synthetic English voice note goes through the local Studio with live Sarvam requests. The public replay works without a key.
+[Watch the 26-second walkthrough](https://ship-ping.vercel.app/day4.mp4) · [Open the build story](https://ship-ping.vercel.app/story) · [Try the recorded review](https://ship-ping.vercel.app/studio?demo=proof) · [Set up locally](#local-setup)
 
 I don't have an X account. I don't like posting on LinkedIn. I picked **Post More Online** for the Sarvam AI Year-End Hackathon because I wanted to build something I'd actually use.
 
 The idea behind **[ship]ping** is simple. Tell a teammate what finally worked, in whatever mix of languages comes naturally. Pick the commits that go with the story. Get an editable post that sounds like you, with a way to check what it says before you share it.
 
 [Open the Studio](https://ship-ping.vercel.app/studio) · [Try a sample](https://ship-ping.vercel.app/studio?demo=1) · [Ping Radar](https://ship-ping.vercel.app/radar) · [Read our build journal](https://ship-ping.vercel.app/journal?repo=lechakrawarthy/-ship-ping)
+
+## Day 4 · Ten languages and a broken second click
+
+A friend tried Hindi and then Malayalam on the same draft. Ten separate single-language checks had missed the bug. The editor treated the latest translation as English. Now each translation starts from the English original, and you can return to an edited version without spending more credits. Changing the English source marks earlier versions for review. [Inspect the fix](https://github.com/lechakrawarthy/-ship-ping/commit/e95c446) · [Run the regression](tests/switch.spec.ts)
+
+### A one-minute walkthrough
+
+1. [Watch the live run](https://ship-ping.vercel.app/day4.mp4). A synthetic voice describes the fix in local Studio. We add an unsupported claim about 500 languages, check and correct it, then switch languages and copy the result. The website uses a visitor key for live calls.
+2. [Open the no-key example](https://ship-ping.vercel.app/studio?demo=proof). Open a sentence, compare it to the author-selected evidence, choose **Use recorded edit**, and copy or undo. This separate example uses the earlier replay feature. Editing invalidates recorded scores.
+3. Under **Share a claim with its commit**, select one line and one commit. Write a short before description and preview the exact public payload. A shared URL includes these fields in its fragment. Anyone with the link can keep it. It excludes the rest of the note, other commits and audio.
+
+[Watch a first-time user](https://ship-ping.vercel.app/checkpoint-3.mp4#t=96) ask if checking sources means plagiarism detection. We changed the label to **Check my draft against my note and commits**. A separate live test confirmed Hindi and Malayalam in one session. Native-speaker quality review is pending.
+
+### Workspace workflows
+
+| Product | Input and output | Try it |
+| --- | --- | --- |
+| Sarvam Voice Agents | A private Shubh agent asks for consent, changes, evidence and plans. We tested it in Sarvam's Chat simulator with scripted answers. Studio can import the answers or its Call summary. | [Test instructions](docs/voice-agent.md) · [Redacted exchange](app/studio/interview.json) · [Open Studio](https://ship-ping.vercel.app/studio?demo=1) and choose **Try the Voice Agents interview** |
+| Indus Cowork | Two public journal entries become a recap with original links, pending work and a question. Radar validates URLs against the selection before opening the editable result. | [Open Radar](https://ship-ping.vercel.app/radar#cowork) and choose **Try Cowork example** · [Response](app/radar/cowork.json) · [Validator and reusable brief](lib/cowork.ts) |
+
+Both workflows are user-mediated imports. Studio does not place calls and Radar does not control a Cowork account. To run a new recap, select entries in Radar, inspect the public preview, copy the brief to Indus Cowork, then paste the JSON back. The validator checks links and shape. Review the wording yourself. A missing, duplicate or substituted source is rejected.
 
 ## Day 3 · Can you spot the invented claim?
 
@@ -26,8 +47,8 @@ Watch the 15-second recording. Then compare six lines against the note and commi
 
 ### Optional author tools
 
-- [Managed Agents](scripts/recap.mjs) generated a private recap from our public journal. Run `node --experimental-strip-types scripts/recap.mjs --brief` offline to inspect up to seven entries. To create an agent, run `node --experimental-strip-types --env-file=.env.local scripts/recap.mjs --setup` once, save the printed ID assignment in .env.local, then repeat without --setup to request a digest. Check dates and links before sharing. Cowork has not been verified separately.
-- **Import an interview** in Studio previews speaker answers from Voice Agents JSON locally. Only import interviews with permission. Remove personal details before adding answers to a saved note. With a separate workspace key in SARVAM_VOICE_API_KEY, `node --experimental-strip-types --env-file=.env.local scripts/interview.mjs ORG WORKSPACE APP INTERACTION` prints filtered JSON for an existing interview. We tested the import with [synthetic English and Telugu answers](tests/interview.spec.ts). The workspace request remains unverified.
+- [Managed Agents](scripts/recap.mjs) generated a private recap from our public journal. Run `node --experimental-strip-types scripts/recap.mjs --brief` offline to inspect up to seven entries. To create an agent, run `node --experimental-strip-types --env-file=.env.local scripts/recap.mjs --setup` once, save the printed ID assignment in .env.local, then repeat without --setup to request a digest. Check dates and links before sharing. This CLI is separate from the Indus Cowork workflow above.
+- **Import an interview** in Studio previews speaker answers from Voice Agents JSON locally. Only import interviews with permission. Remove personal details before adding answers to a saved note. With a separate workspace key in SARVAM_VOICE_API_KEY, `node --experimental-strip-types --env-file=.env.local scripts/interview.mjs ORG WORKSPACE APP INTERACTION` prints filtered JSON for an existing interview. We tested the import with [synthetic English and Telugu answers](tests/interview.spec.ts). The separate workspace transcript API client has not been run with a workspace key.
 
 ## Studio access
 
@@ -47,27 +68,27 @@ You select two commits, `Fix OAuth callback URL` and `Add sign-in regression tes
 
 > Login finally works. The culprit? One typo in the OAuth callback URL. I added a sign-in test so I can catch it next time.
 
-The voice note captures the relief. The commits supply the technical detail. You'll be able to remove a commit, check a claim, edit the wording and decide where the story goes.
+The voice note captures the relief. The commits supply the technical detail. You can remove a commit, check a claim, edit the wording and decide where the story goes.
 
-## What we're building
+## What works today
 
-| Experience | What you'll be able to do |
+| Experience | What you can do |
 | --- | --- |
-| **Send a Ping** | Record up to a minute, correct the transcript and select changes since your last update. |
-| **Ping Rules** | Save event requirements once. Catch missing mentions, overlong posts and unsupported claims before sharing. |
+| **Send a Ping** | Record up to a minute, correct the transcript and select recent changes. |
+| **Ping Rules** | Toggle the hackathon tags. Catch missing mentions, overlong posts and unsupported claims before sharing. |
 | **DEV and Journal** | Copy ready-to-publish Markdown or share one public build journal with no social account required. |
 | **Ping Radar** | See what you've shipped, which links you submitted and what's still awaiting review. |
 | **Journey Replay** | Turn the milestones you choose into a timeline and a narrated build story. |
 
 The Studio shows ten recent public commits on the default branch. Inspect a selected commit to see up to twelve files and changed declarations. Choose whether to include file and symbol names. Raw patches stay out of model prompts.
 
-**Translation.** Generate or write an English draft, select a target language, then use **Translate**. Mayura processes up to eight short passages, each up to 1,000 characters. The Studio keeps the commit footer, URLs, code spans and event tags outside the translation. We tested one short sentence in each of ten languages. Check the translation against the original before sharing.
+**Translation.** Generate or write an English draft, select a target language, then use **Translate**. Mayura processes up to eight short passages, each up to 1,000 characters. Use **Restore English** to return to the source. The Studio keeps the commit footer, URLs, code spans and event tags outside the translation. We tested one short sentence in each of ten languages. Check the translation against the original before sharing.
 
 **Radar.** Log a public post URL and manually record its review status. The tracker uses publication dates in India and estimates social points only. It does not submit anything to the organizer. History stays in this browser on this origin.
 
-**Journal.** Check only the summaries you want to share. A snapshot carries its data in the URL fragment. Anyone who gets a copy can keep reading it. For an editable, stable link, download the selected entries as [ship-ping.json](ship-ping.json) and commit the file at the root of your public repository. Open `https://ship-ping.vercel.app/journal?repo=OWNER/REPO` and replace the placeholders. Update that file to change the timeline.
+**Journal.** Select only the summaries you want to share. Radar scans again before export and displays the public text, dates and links. Check for names and private details that pattern matching cannot detect. A snapshot carries its data in the URL fragment. Anyone who gets a copy can keep reading it. For an editable, stable link, download the selected entries as [ship-ping.json](ship-ping.json) and commit the file at the root of your public repository. Open `https://ship-ping.vercel.app/journal?repo=OWNER/REPO` and replace the placeholders. Update that file to change the timeline.
 
-**[Journey Replay](https://ship-ping.vercel.app/journal?repo=lechakrawarthy/-ship-ping).** Play the four recorded Bulbul chapters without a key. Other journals use device speech when available. To make your own WAV, open a draft with Sarvam connected, review the English narration script and choose **Generate audio**. This uses Sarvam credits.
+**[Journey Replay](https://ship-ping.vercel.app/journal?repo=lechakrawarthy/-ship-ping).** Play the five recorded Bulbul chapters without a key. Other journals use device speech when available. To make your own WAV, open a draft with Sarvam connected, review the English narration script and choose **Generate audio**. This uses Sarvam credits.
 
 **Platform drafts.** Open **Adapt for LinkedIn or X** to review plain text, a single short post or a numbered thread. Check estimated lengths in the destination editor. Sharing is manual.
 

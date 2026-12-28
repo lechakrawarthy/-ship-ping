@@ -1,5 +1,10 @@
 [
   {
+    "date": "2026-12-28",
+    "text": "A friend tried Hindi, then Malayalam, and found a bug that ten separate translation tests missed. Each language now starts from the English original. I tried the switch with live Sarvam requests. I still want native speakers to check the wording.",
+    "url": "https://github.com/lechakrawarthy/-ship-ping/commit/e774ff9190b38f5f2bc9ec54e3f6453dd46ca8fd"
+  },
+  {
     "date": "2026-12-27",
     "text": "I planted a fake speedup in a build update. Prism flagged it, and Gemma rewrote the draft without the number. You can now try the recorded example without a key and watch the voice demo in English or Telugu.",
     "url": "https://github.com/lechakrawarthy/-ship-ping/commit/78fbe457f0dde2e12e85279ba69edf6848643e1f"
