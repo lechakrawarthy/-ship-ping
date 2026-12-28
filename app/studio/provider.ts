@@ -17,6 +17,20 @@ async function direct(key: string, path: string, body?: string | FormData) {
     referrerPolicy: "no-referrer",
     signal: AbortSignal.timeout(40000),
   });
+  if (response.status === 401 || response.status === 403)
+    throw Error(
+      "Sarvam rejected the key (" +
+        response.status +
+        "). Disconnect and reconnect with a valid key. Your draft is unchanged.",
+    );
+  if (response.status === 429)
+    throw Error(
+      "Sarvam rate limit (429). Wait a minute and retry. Your draft is unchanged.",
+    );
+  if (response.status >= 500)
+    throw Error(
+      "Sarvam is temporarily unavailable. Retry shortly. Your draft is unchanged.",
+    );
   if (!response.ok)
     throw Error(
       "Sarvam request failed (" +

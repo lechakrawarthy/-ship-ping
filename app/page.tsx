@@ -65,16 +65,14 @@ export default function Home() {
           />
         </div>
       </section>
-      <div className="wrap">
+      <div className="wrap tours">
         <Link className="tour" href="/demo">
-          <Play size={18} /> Watch 15 seconds in English or Telugu · Check the
-          draft yourself <ArrowRight size={18} />
+          <Play size={18} /> Try the 15-second demo · English or Telugu{" "}
+          <ArrowRight size={18} />
         </Link>
-      </div>
-      <div className="wrap">
         <Link className="tour" href="/story">
-          <GitBranch size={18} /> Build story · How we fixed the second
-          translation <ArrowRight size={18} />
+          <GitBranch size={18} /> Build story · Fixing the second translation{" "}
+          <ArrowRight size={18} />
         </Link>
       </div>
       <section id="how">

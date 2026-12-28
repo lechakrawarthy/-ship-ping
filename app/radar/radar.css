@@ -168,3 +168,25 @@
     gap: 10px;
   }
 }
+
+.radar .share blockquote {
+  margin: 12px 0;
+  padding: 12px;
+  border-left: 3px solid #674da6;
+  background: #fff;
+  border-radius: 6px;
+}
+.radar #cowork {
+  padding: 14px;
+  background: #fffaf0;
+  border: 1px solid #b6a7cb;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.radar #cowork summary {
+  font-weight: 800;
+  cursor: pointer;
+}
+.radar #cowork textarea {
+  min-height: 140px;
+}

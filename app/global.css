@@ -343,3 +343,27 @@ footer {
 .tour svg {
   flex-shrink: 0;
 }
+
+.tours {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
+  gap: 14px;
+  margin-bottom: 36px;
+}
+.tours .tour {
+  margin: 0;
+  justify-content: flex-start;
+}
+.tours .tour:last-child {
+  background: #feebd4;
+}
+.tours .tour svg:last-child {
+  margin-left: auto;
+}
+.tours .tour:hover {
+  box-shadow: 3px 3px var(--ink);
+}
+:focus-visible {
+  outline: 3px solid #6a41b7;
+  outline-offset: 4px;
+}

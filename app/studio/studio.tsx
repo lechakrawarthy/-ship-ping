@@ -128,6 +128,12 @@ export default function Studio({
   useEffect(() => {
     if (ready && !demo)
       try {
+        if (secret(JSON.stringify({ book, note, backup, repo, chosen }))) {
+          say(
+            "Possible credential detected. Autosave paused. Remove it to resume.",
+          );
+          return;
+        }
         localStorage.setItem(
           "ping-v1",
           JSON.stringify({
@@ -179,6 +185,13 @@ export default function Studio({
     }
   }
   async function create() {
+    if (
+      savedLanguages.length &&
+      !window.confirm(
+        "Start a new draft? This replaces the current translations. You can restore the previous draft until the next action.",
+      )
+    )
+      return;
     set("Drafting");
     say("");
     try {
@@ -684,6 +697,27 @@ export default function Studio({
             )}
           </div>
           <p role="status">{message}</p>
+          {!demo && (
+            <button
+              disabled={!!busy}
+              onClick={() => {
+                if (
+                  !window.confirm(
+                    "Clear your note, drafts, translations and selected commits on this device? Your Radar journal stays intact.",
+                  )
+                )
+                  return;
+                try {
+                  localStorage.removeItem("ping-v1");
+                  location.reload();
+                } catch {
+                  say("Storage unavailable. Clear site data in your browser.");
+                }
+              }}
+            >
+              Clear Studio data
+            </button>
+          )}
           <Link href={draft && !demo && !unsafe ? "/radar?draft=1" : "/radar"}>
             Ping Radar · Log a published post →
           </Link>
