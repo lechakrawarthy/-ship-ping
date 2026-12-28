@@ -1,0 +1,37 @@
+{
+  "messages": [
+    {
+      "role": "assistant",
+      "content": "Hi, I am running a short build journal interview about what you shipped today. Do you have a couple of minutes?"
+    },
+    {
+      "role": "user",
+      "content": "Yes, for this test interview."
+    },
+    {
+      "role": "assistant",
+      "content": "Great. So, what changed in your code or system today?"
+    },
+    {
+      "role": "user",
+      "content": "I fixed the language switch. Hindi and Malayalam now both use the original English draft."
+    },
+    {
+      "role": "assistant",
+      "content": "Got it, so the language switch is fixed for Hindi and Malayalam. What evidence supports that change?"
+    },
+    {
+      "role": "user",
+      "content": "A browser test switched through ten targets with mocked responses. A live run returned Hindi and then Malayalam in one session."
+    },
+    {
+      "role": "assistant",
+      "content": "That sounds solid. And uh, what is still planned, or left to do, on this work?"
+    },
+    {
+      "role": "user",
+      "content": "I plan to ask native speakers to review the wording. That review has not happened yet."
+    }
+  ],
+  "summary": "Shipped today: Fixed language switch for Hindi and Malayalam to use original English draft (Evidence: Browser test with ten targets and mocked responses; live run returning both languages in one session). Still planned: Native speaker review of the wording."
+}

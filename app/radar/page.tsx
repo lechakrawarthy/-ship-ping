@@ -5,6 +5,8 @@ import { Radar, Flame, Send, BookOpen, Plus } from "lucide-react";
 import { canonical, day, Entry, scores, shared, stages } from "../../lib/radar";
 import { secret, repository } from "../../lib/ping";
 import "./radar.css";
+import { Cowork } from "./cowork";
+import { safeJournal } from "../../lib/cowork";
 const store = "ship-radar-v1";
 export default function Dashboard() {
   const [rows, list] = useState<Entry[]>([]);
@@ -107,10 +109,13 @@ export default function Dashboard() {
       when(day());
     }
   }
-  const selected = shared(rows);
+  const proposed = shared(rows);
+  const allowed = safeJournal(proposed);
+  const selected = allowed ? proposed : [];
   const slug = repository(repo);
   const { points, left, streak } = scores(rows, today);
   function makeSnapshot() {
+    if (!selected.length || !safeJournal(selected)) return;
     const hash = encodeURIComponent(JSON.stringify(selected));
     if (hash.length > 6500) {
       say(
@@ -294,6 +299,34 @@ export default function Dashboard() {
           sharing. A snapshot embeds these entries in the link and cannot be
           revoked. Anyone with the link can read it.
         </p>
+        {!allowed && (
+          <p role="alert">
+            Check selected entries for email, credentials or invalid links
+            before sharing. Deselect unsafe entries.
+          </p>
+        )}
+        {selected.length > 0 && (
+          <details open>
+            <summary>Public preview · {selected.length} selected</summary>
+            <p>
+              Check names and private details manually. Only common credential
+              and email patterns are detected.
+            </p>
+            {selected.map((e) => (
+              <blockquote
+                key={e.url}
+                style={{ overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}
+              >
+                {e.date}
+                <br />
+                {e.text}
+                <br />
+                {e.url}
+              </blockquote>
+            ))}
+          </details>
+        )}
+        <Cowork key={JSON.stringify(selected)} entries={selected} />
         <div className="pair">
           <button
             className="btn dark"

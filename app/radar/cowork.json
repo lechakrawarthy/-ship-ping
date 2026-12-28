@@ -1,0 +1,14 @@
+{
+  "shipped": [
+    {
+      "text": "Planted a fake speedup in a build update; Prism flagged it and Gemma rewrote the draft without the number. The example plays without a key.",
+      "url": "https://github.com/lechakrawarthy/-ship-ping/commit/78fbe457f0dde2e12e85279ba69edf6848643e1f"
+    },
+    {
+      "text": "Ran one Mayura translation in each of ten Indian languages.",
+      "url": "https://github.com/lechakrawarthy/-ship-ping/commit/169015fae1c492028b60568aa7f4a0b92ff0e003"
+    }
+  ],
+  "planned": ["Review whether the ten Mayura translations sound natural"],
+  "question": "Will you run the naturalness check on the Mayura translations next?"
+}
