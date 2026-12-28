@@ -29,7 +29,7 @@ test("temporary credentials are used only with Sarvam and clear on reload", asyn
     });
   });
   await page.goto("/studio");
-  await page.getByText("Connect Sarvam").click();
+  await page.getByText("Connect Sarvam", { exact: true }).click();
   await page.getByLabel("Sarvam API key").fill(fake);
   await page.getByRole("button", { name: "Connect", exact: true }).click();
   await page.getByLabel("Voice note or typed update").fill("I recorded a note");
@@ -45,7 +45,14 @@ test("temporary credentials are used only with Sarvam and clear on reload", asyn
     await page.evaluate(() => JSON.stringify([localStorage, sessionStorage])),
   ).not.toContain(fake);
   await page.reload();
-  await expect(page.getByText("Connect Sarvam")).toBeVisible();
+  await expect(page.getByText("Connect Sarvam", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Sarvam API key")).toHaveValue("");
+  await expect(page.getByText("Disconnect key")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Restore English" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Restore English" }).click();
+  await expect(page.locator("#draft")).toHaveValue(/Today I recorded/);
   expect(leaked).toBe(false);
 });
 test("production journal and public GitHub evidence load", async ({ page }) => {
