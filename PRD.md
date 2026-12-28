@@ -1,12 +1,12 @@
 # [ship]ping — Product requirements
 
-**Version 1.0 · December 25, 2026 · Local prototype**
+**Version 1.1 · December 26, 2026 · Local prototype**
 
 **Track** — Resolution 07, Post More Online · **Team** — [ship]ping
 
 **Tagline** — You ship the code. We ping the world.
 
-This document supersedes the [original sketch of the product](prd.txt). The original remains as a record of Day 1. The [README](README.md) tracks implemented features. The criteria below describe the target release. An English smoke test passed with live Saaras v4 and Sarvam 105B Conversations. Mixed-language evaluation remains open.
+This document supersedes the [original sketch of the product](prd.txt). The original remains as a record of Day 1. The [README](README.md) tracks implemented features. The criteria below describe the target release. An English smoke test passed with live Saaras v4 and Sarvam 105B Conversations. Mixed-language evaluation remains open. Version 1.1 adds the social formats, previews and optional direct publishing described in §9.
 
 ## 1. Product decision
 
@@ -78,10 +78,10 @@ On mobile, stack capture, evidence and review in that order. Preserve edits when
 | F10 | P1 | **Public build journal.** Owner chooses a unique slug and previews each entry before publishing. Anonymous readers see only public entries, dates and explicitly included links. Unpublishing removes the entry from journal and replay views. |
 | F11 | P1 | **Speak local, publish global.** Use Mayura / Sarvam Translate for supported pairs. Protect code, handles, URLs and numbers. Compare translation and original side by side. Label unsupported pairs and retain the original. |
 | F12 | P1 | **Journey Replay.** Choose, reorder and remove milestones. Generate a chronological story, accessible transcript, DEV recap and Bulbul narration. Preview before sharing. Failed audio leaves the text timeline usable. |
-| F13 | P1 | **Other formats.** Generate a single X post, three-part thread and LinkedIn update from the same evidence. Show per-format length and review each part. Offer copy or a supported share composer. |
-| F14 | P2 | **Direct publishing and metrics.** Add platform-specific OAuth only after access is verified. Require preview, explicit destination and publish action. Store returned post ID and URL. Retry safely. Show impressions, likes, replies and reposts only when authorized, with last refresh time. |
+| F13 | P1 | **Other formats.** Generate a single x.com post, connected x.com thread, LinkedIn update and Threads chain from the same evidence. Show per-format length and let the user edit each part. Offer copy, a composer link and, when connected, direct publish. **Implemented December 26 (§9).** |
+| F14 | P2 | **Direct publishing and metrics.** Add platform-specific OAuth only after access is verified. Require preview, explicit destination and publish action. Store returned post ID and URL. Retry only when the outcome is known and the user asks; never auto-retry an unclear result. **December 26: OAuth publishing for x.com, LinkedIn and Threads is implemented behind server configuration (§9); December 27 adds LinkedIn's own connect/publish flow behind `LINKEDIN_PUBLISHING=on` and the `/privacy` page. Engagement metrics are not implemented.** |
 | F15 | P2 | **Advanced media and checks.** Evaluate Prism to flag weakly supported claims and Document AI to extract text from user-selected screenshots. Redact before upload and require review of extracted facts. Add captioned recap video and downloadable audio if reliable. |
-| F16 | P2 | **Optional timed publishing.** After direct publishing is reliable, allow a per-post opt-in 30-second countdown with immediate cancel. Any edit, lost authorization, unresolved warning or ambiguous status stops the action. Default remains manual. |
+| F16 | P2 | **Optional timed publishing.** After direct publishing is reliable, allow a per-post opt-in 30-second countdown with immediate cancel. Any edit, lost authorization, unresolved warning or ambiguous status stops the action. Default remains manual. **Not implemented; the current release has no scheduling or auto-posting.** |
 
 ### Example acceptance case
 
@@ -192,7 +192,7 @@ Aim to submit by **8 PM IST on December 29**. The official window closes at **12
 
 ### 90-second demo
 
-- **0–15 seconds** — Show the original one-file repo and manual DEV post. Explain the decision to enter Post More Online without an X account.
+- **0–15 seconds** — Show the original one-file repo and manual DEV post. Explain the decision to enter Post More Online without an x.com account.
 - **15–40 seconds** — Record a mixed-language note about a real fix. Select the matching commits and exclude an unrelated change.
 - **40–60 seconds** — Inspect evidence, correct a term, show the event checks and copy the DEV Markdown.
 - **60–80 seconds** — Open the public journal and play a short narrated replay of actual milestones. Identify which posts were manual and which were assisted.
@@ -201,3 +201,49 @@ Aim to submit by **8 PM IST on December 29**. The official window closes at **12
 ### Open decisions
 
 Confirm supported language pairs and model access, credit expiry, platform posting permissions, team scoring, and overnight post attribution with the relevant providers or organizers. Until then, keep manual export, individual tracking and conservative budget controls. Add verified deployment, article and demo URLs only when available.
+
+## 9. Addendum — social previews and direct publishing (December 26, 2026)
+
+This change adds a social step to the Studio. Recording, drafting, copying, formatting and Radar keep working without any social account. Direct publishing is opt-in per browser session and only appears when the server operator configures provider apps. On December 27, 2026 the user-facing name **X** was changed to **x.com**; internal platform IDs and environment variable names are unchanged. The same change added a dedicated LinkedIn flow, the `/privacy` page and a footer Privacy link; see §9.4.
+
+### 9.1 Formats and previews
+
+- **Tabs.** LinkedIn, x.com, x.com thread and Threads. Each tab has its own editable text area, live preview, copy/composer actions, status line and results.
+- **LinkedIn.** One plain-text post up to 3,000 characters. The preview is a feed: a background with a top bar (author avatar and an inactive search box) above the post card. The post folds after three rendered lines behind a **…more** control that expands in place; the fold is measured against the selected desktop or phone width.
+- **x.com.** Counted with x.com's weighted rules using `twitter-text` 3.1.0 (URLs count as 23, most emoji as 2). A single x.com version stays one post; when over 280 weighted characters it is blocked and the Studio points to the x.com thread tab. **x.com thread** splits into numbered connected posts of at most 280 weighted characters each, up to 25 parts, preserving commit links and evidence.
+- **Threads.** 500 characters per post, counted per visible grapheme with emoji counted at their UTF-8 byte length (up to 4). Longer drafts split into a numbered chain of up to 25 posts.
+- **Tags and blockers.** Missing event tags (`@SarvamAI`, `@SarvamForDevs`, `#SarvamYearEndHackathon`) are appended once by the formatter for every platform. Every copy, composer open and publish re-checks that each tag appears exactly once and that no likely credential is present. The client blocks the action; the server checks again before publishing.
+- **Previews.** Approximate styling only and labeled **Approximate preview**, with no platform logos, left menus, trends, ads or invented engagement counts. Previews render full width below the editor and review cards. **x.com** and **x.com thread** show a 600px timeline column with **For you / Following** tabs, a composer showing the draft with a character ring and an inactive **Post** button, then the finished post(s); **Light/Dim/Dark** and **Desktop/Phone** controls sit in a side panel that moves above the column on narrow screens. **LinkedIn** shows a feed background, a top bar with the author avatar and an inactive search box, then the post card, keeping **Desktop/Phone** and theme controls. Each post shows an avatar or initial, name, handle or headline, timestamp, an inactive action row and highlighted links, hashtags and mentions. **LinkedIn**, **x.com** and **x.com thread** use `app/studio/PostPreviewPanel.tsx`, fed the exact strings copy and publish use (one string per x.com thread part; long link labels are shortened for display on x.com). **Threads** keeps its chain preview with **Light/Dark**. **Preview as** (name, handle, optional avatar URL) is stored only in this browser's `localStorage`; blank fields use the connected account's details when available, otherwise placeholders.
+- **Copy and composers.** Copy single posts or each thread/chain part. x.com opens `https://x.com/intent/tweet?text=…`; Threads opens `https://www.threads.com/intent/post?text=…`. Both prefills carry part 1 only. LinkedIn has no documented text-prefill intent, so the Studio copies the text, then opens the feed composer for the user to paste.
+
+### 9.2 Direct publishing
+
+- **Routes.** `GET /api/auth/[platform]/start`, `GET /api/auth/[platform]/callback`, `POST /api/auth/[platform]/disconnect`, `GET /api/social/accounts`, `POST /api/publish/[platform]` for `x` and `threads`. LinkedIn uses its own routes: `GET /api/auth/linkedin/start`, `GET /api/auth/linkedin/callback`, `GET /api/auth/linkedin/status`, `POST /api/auth/linkedin/disconnect` and `POST /api/publish/linkedin` (alias `POST /api/linkedin/publish`).
+- **Adapters.** `lib/social/` holds the shared x.com and Threads adapters and the generic OAuth/publish routes; `lib/linkedin.ts` holds LinkedIn's connect, status, disconnect and publish logic used by its dedicated routes.
+- **Scopes.** x.com: `tweet.read`, `tweet.write`, `users.read`, `offline.access` with OAuth 2.0 Authorization Code + PKCE. LinkedIn: `openid`, `profile`, `w_member_social`. Threads: `threads_basic`, `threads_content_publish`; `threads_manage_replies` is only added when the operator opts in with `THREADS_MANAGE_REPLIES=true`.
+- **Sessions.** Access and refresh tokens are sealed with AES-256-GCM into `httpOnly`, `Secure`, `SameSite=Lax` cookies using the server-only `SOCIAL_TOKEN_KEY`. Cookie size is checked against the 4 KB budget. OAuth state is sealed in a short-lived, path-scoped cookie and verified on callback (with the PKCE verifier for x.com). LinkedIn uses an encrypted `li_session` cookie (`HttpOnly`, `SameSite=Lax`, `Secure` on HTTPS, lifetime matching the token) and a 10-minute `li_state` cookie. No token is stored in server files, browser storage, URLs, client code or logs.
+- **Refresh and expiry.** For x.com and Threads, tokens close to expiry are refreshed before publishing. LinkedIn tokens are not refreshed; when the token expires or LinkedIn returns 401 the Studio clears `li_session`, shows that the connection expired and asks the user to reconnect. A rejected refresh or a 401 from the provider clears the session and asks the user to reconnect. The refreshed cookie is re-issued.
+- **Server-side publish checks.** Same-origin, JSON, size-capped requests only; per-browser-session rate limits and an in-flight publish lock reject double clicks; full re-validation of parts, limits, tags and credentials.
+- **Confirmation dialog.** Every publish first opens a modal naming the platform, the connected account, the final text (each part), any thread warning, and for x.com the estimated API cost. Nothing posts without pressing the confirm button. There is no auto-post and no scheduling.
+- **x.com.** `POST /2/tweets`, with chain parts using `reply.in_reply_to_tweet_id`. The estimated pay-per-use cost is shown before confirming: $0.015 per post, $0.200 per post containing a link (rates checked 2026-12-26; x.com can change them).
+- **LinkedIn.** `POST /rest/posts` with a `LinkedIn-Version` header (defaults to `202611`), `little`-format escaping for reserved characters, and author set to the authenticated member only. Company pages are out of scope. Publishing requires `LINKEDIN_PUBLISHING=on`; connecting and status work with only `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET`, `LINKEDIN_REDIRECT_URI` and `SOCIAL_TOKEN_KEY`.
+- **Threads.** Text container then publish, long-lived token exchange and refresh, `reply_to_id` for chain parts, and permalink lookup for the returned URL. Full connected chains require the reply-management permission noted above.
+- **Partial failure and resume.** Parts post in order. If a part is definitely rejected, the response lists posted parts and their URLs and returns an encrypted resume token valid for one hour and bound to the platform and exact text. **Resume remaining N parts** sends only the rest. If the outcome is unclear, the response never includes a resume token: the UI lists any confirmed posts, says the outcome needs a manual check and never retries automatically.
+- **After publishing.** On x.com and Threads each returned post URL is shown, and **Log in Ping Radar** stores a one-time prefill for `/radar?log=1`. LinkedIn shows **Posted 1 post to LinkedIn.** with a **View post** link when LinkedIn returns a URL.
+
+### 9.3 Out of scope and open verification
+
+- Not built: engagement metrics, scheduled or timed posting, company pages, team accounts, server-side session storage, automatic retry of failed or ambiguous requests.
+- Verified by mocked unit, route and browser tests only. Real x.com, LinkedIn and Threads OAuth and publishing were not exercised while building this change; the LinkedIn composer URL, LinkedIn post URL format, provider app-review requirements, and current x.com billing rules must be confirmed with live credentials before relying on them.
+- The Threads reply scope limitation, the 60-day cookie sessions, in-memory rate limits and the need for HTTPS or a loopback browser that accepts `Secure` cookies are documented in `README.md`.
+
+### 9.4 LinkedIn live flow, privacy and naming (December 27, 2026)
+
+- **Scope.** LinkedIn-only release on branch `feature/linkedin-live`, preparing the live site `https://ship-ping.vercel.app`. No post was published, no Vercel setting was changed and nothing was merged.
+- **Studio flow.** In **Social accounts**, **Connect LinkedIn** sends the visitor through LinkedIn OAuth and returns to `/studio?linkedin=connected`. The card then shows **Connected as `<name>`** with the headline and picture when available, plus **Disconnect LinkedIn**. Under the LinkedIn preview, and only when `LINKEDIN_PUBLISHING=on`, a connected visitor can edit the LinkedIn text and press **Post to LinkedIn** → confirmation dialog → **Post now** → **Posted 1 post to LinkedIn.** with a **View post** link. Cancel/Escape sends nothing. Drafts, previews and copy keep working without connecting, and the browser draft in `localStorage` survives the OAuth round trip.
+- **Publish endpoint.** `POST /api/publish/linkedin` (alias `POST /api/linkedin/publish`) requires same-origin JSON, `LINKEDIN_PUBLISHING=on`, an encrypted `li_session`, a per-browser publish lock and rate limit, one plain-text part up to 3,000 characters, no likely credentials, and each event tag exactly once. Errors clear the session on 401 and tell the Studio to refresh connection status. There is no auto-retry; an unclear result is reported for manual checking. Legacy `ping_linkedin` cookies and the legacy `ping_linkedin` session field are still accepted.
+- **Cookies.** `li_session` holds the LinkedIn access token, expiry, member id, name, headline and picture URL, encrypted with AES-256-GCM using `SOCIAL_TOKEN_KEY`; `li_state` holds the ten-minute OAuth nonce. Both are `HttpOnly` and `SameSite=Lax`; `Secure` is set when the redirect URI is HTTPS. The existing `ping_sid` cookie identifies a browser for rate limits and publish locks.
+- **Privacy page.** `/privacy` is linked from the footer and describes the data the Studio handles: LinkedIn profile fields and tokens, cookies, browser `localStorage` keys, public GitHub requests, Sarvam AI requests, hosting request logs, and how to disconnect or clear local data. The contact placeholder `[CONTACT EMAIL]` must be replaced with a monitored address before launch.
+- **Naming.** All user-facing references to **X** were changed to **x.com** (tabs, headings, buttons, preview labels, error messages, README and PRD). Internal platform IDs such as `"X"` and `"X thread"`, and environment variable names such as `X_CLIENT_ID`, are unchanged.
+- **Deployment variables.** `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET`, `LINKEDIN_REDIRECT_URI` (`https://ship-ping.vercel.app/api/auth/linkedin/callback` on Vercel), `SOCIAL_TOKEN_KEY` and `LINKEDIN_PUBLISHING` (set to `on` to enable posting). `LINKEDIN_VERSION` is optional.
+- **Source note.** `linkedin-publish.zip` was not present in the repository or local download/temp locations when this work was prepared; the publish implementation was written directly against the existing LinkedIn adapter and LinkedIn API.

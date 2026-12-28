@@ -1,0 +1,716 @@
+/* Full-width feed-style preview. Everything is scoped under .panel so the
+   site's global element rules (article, header, p, button) do not leak in. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  --stage: #f2f5f7;
+  --card: #fff;
+  --ink: #0f1419;
+  --muted: #536471;
+  --rule: #dfe7ec;
+  --accent: #1d9bf0;
+  --bad: #f4212e;
+  --chip: #eff3f4;
+  --soft: #f7f9f9;
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--stage);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  text-align: left;
+}
+
+.expand {
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  padding: 6px 10px;
+  font: 600 12px/1.2 system-ui, sans-serif;
+  cursor: pointer;
+}
+.dialog {
+  width: min(1120px, 96vw);
+  max-width: 96vw;
+  max-height: 90vh;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--ink);
+  overflow: auto;
+}
+.dialog::backdrop { background: rgba(0, 0, 0, .65); }
+.dialogBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--card);
+  border-bottom: 1px solid var(--rule);
+}
+
+/* ---------- X theme ---------- */
+.xPanel[data-theme="light"] {
+  --stage: #f2f5f7;
+  --card: #ffffff;
+  --ink: #0f1419;
+  --muted: #536471;
+  --rule: #dfe7ec;
+  --accent: #1d9bf0;
+  --bad: #f4212e;
+  --chip: #eff3f4;
+  --soft: #f7f9f9;
+}
+.xPanel[data-theme="dim"] {
+  --stage: #0b1219;
+  --card: #15202b;
+  --ink: #f7f9f9;
+  --muted: #8b98a5;
+  --rule: #2f3d4b;
+  --accent: #1d9bf0;
+  --bad: #f4212e;
+  --chip: #222e3a;
+  --soft: #1a2733;
+}
+.xPanel[data-theme="dark"] {
+  --stage: #0b0b0b;
+  --card: #000000;
+  --ink: #e7e9ea;
+  --muted: #71767b;
+  --rule: #2f3336;
+  --accent: #1d9bf0;
+  --bad: #f4212e;
+  --chip: #16181c;
+  --soft: #0f1114;
+}
+
+/* ---------- LinkedIn theme ---------- */
+.liPanel[data-theme="light"] {
+  --stage: #f4f2ee;
+  --card: #ffffff;
+  --ink: rgba(0, 0, 0, 0.9);
+  --muted: rgba(0, 0, 0, 0.6);
+  --rule: #e0dfdc;
+  --accent: #0a66c2;
+  --bad: #c4111b;
+  --chip: #eef3f8;
+  --soft: #f9fafb;
+}
+.liPanel[data-theme="dim"] {
+  --stage: #141c24;
+  --card: #1b2733;
+  --ink: #f1f5f8;
+  --muted: #a7b4bf;
+  --rule: #33414e;
+  --accent: #70b5f9;
+  --bad: #ff7b81;
+  --chip: #26343f;
+  --soft: #202c38;
+}
+.liPanel[data-theme="dark"] {
+  --stage: #0f1215;
+  --card: #1b1f23;
+  --ink: rgba(255, 255, 255, 0.9);
+  --muted: rgba(255, 255, 255, 0.6);
+  --rule: #33383d;
+  --accent: #70b5f9;
+  --bad: #ff7b81;
+  --chip: #2a3036;
+  --soft: #22262a;
+}
+
+.threadsPanel[data-theme="light"] {
+  --stage: #f5f5f5;
+  --card: #fff;
+  --ink: #101010;
+  --muted: #656565;
+  --rule: #dedede;
+  --accent: #365f91;
+  --chip: #ededed;
+}
+.threadsPanel[data-theme="dim"] {
+  --stage: #20242a;
+  --card: #292e35;
+  --ink: #f3f4f5;
+  --muted: #b2b8c0;
+  --rule: #414852;
+  --accent: #9dbcf0;
+  --chip: #373e47;
+}
+.threadsPanel[data-theme="dark"] {
+  --stage: #111;
+  --card: #000;
+  --ink: #f5f5f5;
+  --muted: #aaa;
+  --rule: #333;
+  --accent: #a9c7f9;
+  --chip: #222;
+}
+.threadsFeed {
+  padding: 20px 12px;
+  min-height: 300px;
+  flex: 1;
+}
+.threadsColumn {
+  max-width: none;
+  margin: 0 auto;
+  background: var(--card);
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+}
+.threadsPanel[data-device="phone"] .threadsColumn {
+  max-width: 360px;
+}
+.threadsPanel .actions {
+  justify-content: flex-start;
+  gap: 18px;
+}
+
+/* ---------- Shared pieces ---------- */
+.avatar {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--muted);
+  color: var(--card);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1;
+}
+.avatarSmall {
+  width: 36px;
+  height: 36px;
+  font-size: 14px;
+}
+.approx {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.group button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--rule);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+.group button:hover {
+  background: var(--chip);
+}
+.group button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--card);
+  border-color: var(--ink);
+}
+.panel .text {
+  margin: 4px 0 0;
+  color: var(--ink);
+  font-weight: 400;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.link {
+  color: var(--accent);
+}
+.count,
+.over {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.count {
+  color: var(--muted);
+}
+.over {
+  color: var(--bad);
+  font-weight: 600;
+}
+.ring {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: 50%;
+  background: conic-gradient(currentColor var(--deg), var(--rule) 0);
+  mask: radial-gradient(circle, transparent 6px, #000 6.5px);
+  -webkit-mask: radial-gradient(circle, transparent 6px, #000 6.5px);
+}
+.count .ring {
+  color: var(--accent);
+}
+.over .ring {
+  color: var(--bad);
+}
+
+/* ---------- X timeline ---------- */
+.xShell {
+  display: block;
+  padding: 12px;
+  min-height: 300px;
+  flex: 1;
+}
+.column {
+  width: 100%;
+  max-width: 600px;
+  min-width: 0;
+  margin: 0 auto;
+}
+.xPanel[data-device="phone"] .column {
+  max-width: 360px;
+}
+.timeline {
+  background: var(--card);
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+}
+.feedTabs {
+  display: flex;
+  background: var(--card);
+  border-bottom: 1px solid var(--rule);
+}
+.feedTabs button {
+  position: relative;
+  flex: 1;
+  padding: 13px 8px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.feedTabs button:hover {
+  background: var(--soft);
+  color: var(--ink);
+}
+.feedTabs button[aria-selected="true"] {
+  color: var(--ink);
+}
+.feedTabs button[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 56px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--accent);
+  transform: translateX(-50%);
+}
+.composer {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 16px 8px;
+  background: var(--card);
+  border-bottom: 1px solid var(--rule);
+}
+.composerBody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.panel .composerText {
+  padding: 6px 0 2px;
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.panel .composerEmpty {
+  color: var(--muted);
+}
+.composerBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--rule);
+}
+.tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+}
+.tools svg {
+  flex: none;
+}
+.submit {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  margin-left: auto;
+}
+.panel .postButton {
+  padding: 7px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.timelinePosts {
+  padding-bottom: 2px;
+  background: var(--card);
+}
+.xPost {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 16px 4px;
+  background: var(--card);
+}
+.xPost:last-child {
+  padding-bottom: 14px;
+}
+.rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  align-self: stretch;
+  flex: none;
+}
+.line {
+  width: 2px;
+  flex: 1;
+  min-height: 12px;
+  margin-top: 4px;
+  background: var(--rule);
+}
+.body {
+  flex: 1;
+  min-width: 0;
+  padding-bottom: 6px;
+}
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+  font-size: 15px;
+  line-height: 1.3;
+}
+.meta strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+.meta span {
+  color: var(--muted);
+}
+.actions {
+  display: flex;
+  justify-content: space-between;
+  margin: 10px 0 4px;
+  padding-right: 8px;
+  color: var(--muted);
+}
+.actions svg,
+.liActions svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+/* ---------- X settings side panel ---------- */
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 16px;
+  background: var(--card);
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+}
+.settingsTitle {
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--ink);
+}
+.setting {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.settingLabel {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.settingsNote {
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/* ---------- LinkedIn feed ---------- */
+.liBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 16px;
+  background: var(--card);
+  border-bottom: 1px solid var(--rule);
+}
+.liControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.liFeed {
+  padding: 20px 16px 28px;
+  background: var(--stage);
+  flex: 1;
+  min-height: 300px;
+}
+.liShell {
+  max-width: 600px;
+  margin: 0 auto;
+  overflow: hidden;
+  background: var(--stage);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+.liPanel[data-device="phone"] .liShell {
+  max-width: 360px;
+}
+.liTopbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 16px;
+  background: var(--card);
+  border-bottom: 1px solid var(--rule);
+}
+.search {
+  flex: 1 1 auto;
+  max-width: 280px;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--chip);
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.2;
+}
+.search svg {
+  flex: none;
+}
+.liFeedBody {
+  padding: 16px 12px 20px;
+  background: var(--stage);
+}
+.liPost {
+  display: block;
+  padding: 14px 16px 12px;
+  background: var(--card);
+  border: 0;
+  border-radius: 0;
+}
+.liHead {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  border: 0;
+  padding: 0;
+}
+.liHead div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.liHead strong {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+.liHead div span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.liPost .text {
+  margin-top: 12px;
+  font-size: 14px;
+}
+.clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.foldArea {
+  position: relative;
+}
+.more {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 0 0 0 8px;
+  border: 0;
+  background: var(--card);
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.more:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+.liActions {
+  display: flex;
+  justify-content: space-around;
+  margin: 12px 0 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.liActions span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+@container (max-width: 760px) {
+  .liPost { padding: 10px 8px; }
+  .liActions { gap: 3px; justify-content: space-around; }
+  .liActions span { flex-direction: column; gap: 2px; font-size: 10px; }
+  .liActions svg { width: 15px; height: 15px; }
+  .xPost { padding: 10px 8px 4px; gap: 7px; }
+  .xPost .avatar, .liHead .avatar { width: 32px; height: 32px; font-size: 13px; }
+  .panel .text { font-size: 14px; }
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1040px) {
+  .xShell {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 14px;
+  }
+  /* Settings sit above the timeline column when there is no room beside it. */
+  .settings {
+    order: -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 10px 16px;
+  }
+  .settings .approx,
+  .settings .settingsTitle,
+  .settings .settingsNote {
+    grid-column: 1 / -1;
+  }
+  .settingsNote {
+    padding-top: 10px;
+  }
+}
+
+@media (max-width: 620px) {
+  .xShell {
+    padding: 10px;
+  }
+  .composer {
+    padding: 12px 12px 8px;
+    gap: 10px;
+  }
+  .panel .composerText {
+    font-size: 16px;
+  }
+  .settings {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px 14px;
+    gap: 8px;
+  }
+  .liBar {
+    padding: 10px 12px;
+  }
+  .liFeed {
+    padding: 12px 10px 20px;
+  }
+  .liFeedBody {
+    padding: 12px 8px 16px;
+  }
+  .liPost {
+    padding: 12px 12px 10px;
+  }
+  .liActions span {
+    flex-direction: column;
+    gap: 2px;
+    font-size: 11px;
+  }
+}
+.liPanel[data-device="phone"] .liActions span {
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+}
+.connected {
+  color: var(--muted);
+  font-weight: 600;
+}

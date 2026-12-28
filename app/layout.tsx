@@ -41,6 +41,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <footer className="wrap">
           <b>[ship]ping</b>
           <span>Built with Sarvam AI</span>
+          <Link href="/privacy">Privacy</Link>
         </footer>
       </body>
     </html>
