@@ -168,7 +168,7 @@ export function Variants({
   accountsError,
   allowPublish,
   onAccountsChanged,
-  onLinkedInEditsChange,
+  onPlatformEditsChange,
   markdown,
 }: {
   text: string;
@@ -184,7 +184,7 @@ export function Variants({
   accountsError: boolean;
   allowPublish: boolean;
   onAccountsChanged: () => unknown;
-  onLinkedInEditsChange?: (edited: boolean) => void;
+  onPlatformEditsChange?: (edited: string) => void;
   markdown: ReactNode;
 }) {
   const [tab, selectTab] = useState<Platform>("X");
@@ -220,19 +220,21 @@ export function Variants({
     [text],
   );
 
-  const linkedInEdited = useMemo(() => {
-    const currentParts = edited.LinkedIn;
-    if (!currentParts) return false;
-    const baseParts = generated.LinkedIn;
-    return (
-      currentParts.length !== baseParts.length ||
-      currentParts.some((part, index) => part !== baseParts[index])
-    );
-  }, [edited.LinkedIn, generated.LinkedIn]);
+  const editedPlatforms = platforms
+    .filter((platform) => {
+      const current = edited[platform];
+      const original = generated[platform];
+      return current && (
+        current.length !== original.length ||
+        current.some((part, index) => part !== original[index])
+      );
+    })
+    .map(tabLabel)
+    .join(", ");
 
   useEffect(() => {
-    onLinkedInEditsChange?.(linkedInEdited);
-  }, [linkedInEdited, onLinkedInEditsChange]);
+    onPlatformEditsChange?.(editedPlatforms);
+  }, [editedPlatforms, onPlatformEditsChange]);
 
   useEffect(() => {
     try {
@@ -708,7 +710,7 @@ export function Variants({
       </div>
       {tab === "LinkedIn" && allowPublish && !blocked && parts.length === 1 && (
         <LinkedInPublish
-          key={linkedInText}
+          key={JSON.stringify([linkedInText, linkedInStatus?.id])}
           text={linkedInText}
           status={linkedInStatus}
           statusError={linkedInError}

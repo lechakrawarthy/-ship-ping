@@ -177,6 +177,10 @@ export async function callback(req: Request) {
   }
 }
 
+function accountId(sub: string) {
+  return createHash("sha256").update(sub).digest("hex").slice(0, 12);
+}
+
 export function status(req: Request) {
   const missing = problems();
   if (missing.length) {
@@ -194,7 +198,7 @@ export function status(req: Request) {
     picture: session?.avatar ?? null,
     headline: session?.headline ?? null,
     id: session
-      ? createHash("sha256").update(session.sub).digest("hex").slice(0, 12)
+      ? accountId(session.sub)
       : null,
   });
 }
@@ -318,6 +322,14 @@ export async function publish(req: Request) {
       },
       401,
       [...cookies, cookie(SESSION, "", 0)],
+    );
+  }
+
+  if (record.confirm !== true || record.account !== accountId(session.sub)) {
+    return json(
+      { ok: false, error: "Refresh the LinkedIn account and confirm the post again.", posted: [] },
+      409,
+      cookies,
     );
   }
 

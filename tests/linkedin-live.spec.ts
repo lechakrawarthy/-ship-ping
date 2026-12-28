@@ -49,6 +49,7 @@ for (const width of [1366, 390]) {
         json: {
           configured: true,
           connected,
+          id: connected ? "li-1" : null,
           publishEnabled: true,
           name: connected ? "Example Member" : null,
           avatar: null,
@@ -168,7 +169,7 @@ for (const width of [1366, 390]) {
     await postButton.click();
     await page.getByRole("dialog").getByRole("button", { name: "Post now" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    expect(publishBodies).toEqual([{ text: LINKEDIN_TEXT }]);
+    expect(publishBodies).toEqual([{ text: LINKEDIN_TEXT, confirm: true, account: "li-1" }]);
     const success = page.locator(".linkedin-publish .publish-result.is-success");
     await expect(success).toContainText("Posted 1 post to LinkedIn.");
     const viewPost = success.getByRole("link", { name: /View post/ });
@@ -210,7 +211,7 @@ for (const width of [1366, 390]) {
     ]) {
       await expect(page.locator("main")).toContainText(text);
     }
-    await expect(page.getByText("[CONTACT EMAIL]", { exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "the maintainer on GitHub" })).toHaveAttribute("href", "https://github.com/lechakrawarthy");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   });
 }

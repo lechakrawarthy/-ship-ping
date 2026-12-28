@@ -62,7 +62,7 @@ export default function LinkedInPublish({
   }, [confirming]);
 
   async function publishNow() {
-    if (inFlight.current) return;
+    if (inFlight.current || !status?.id) return;
     inFlight.current = true;
     setPublishing(true);
     let res: Response | null = null;
@@ -72,7 +72,7 @@ export default function LinkedInPublish({
         res = await fetch("/api/publish/linkedin", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text }),
+          body: JSON.stringify({ text, confirm: true, account: status.id }),
         });
         const raw: unknown = await res.json().catch(() => null);
         data =
@@ -235,7 +235,7 @@ export default function LinkedInPublish({
       </div>
     );
 
-  if (!status.connected)
+  if (!status.connected || !status.id)
     return (
       <div className="linkedin-publish">
         <p className="variant-hint">

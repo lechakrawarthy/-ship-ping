@@ -8,6 +8,7 @@ export type LinkedInStatus = {
   configured?: boolean;
   missing?: string[];
   connected?: boolean;
+  id?: string | null;
   publishEnabled?: boolean;
   name?: string | null;
   avatar?: string | null;

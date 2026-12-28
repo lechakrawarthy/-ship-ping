@@ -155,7 +155,13 @@ test("publishes the exact text as a personal LinkedIn post", async () => {
   };
 
   const text = "Shipped (today) @SarvamAI @SarvamForDevs #SarvamYearEndHackathon";
-  const res = await publish(publishRequest(cookie, { text }));
+  const account = (await read(cookie)).id;
+  for (const body of [{ text, account }, { text, confirm: true, account: "other" }]) {
+    const rejected = await publish(publishRequest(cookie, body));
+    assert.equal(rejected.status, 409);
+    assert.equal(posts.length, 0);
+  }
+  const res = await publish(publishRequest(cookie, { text, confirm: true, account }));
   assert.equal(res.status, 200);
   const body = await res.json();
   assert.equal(body.ok, true);
@@ -179,7 +185,8 @@ test("publishes the exact text as a personal LinkedIn post", async () => {
 test("upstream LinkedIn failures never invite an automatic retry", async () => {
   process.env.LINKEDIN_PUBLISHING = "on";
   const cookie = pair(await login("Asha"), "li_session");
-  const send = () => publish(publishRequest(cookie, { text: "Hello " + TAGS }));
+  const account = (await read(cookie)).id;
+  const send = () => publish(publishRequest(cookie, { text: "Hello " + TAGS, confirm: true, account }));
 
   globalThis.fetch = async () =>
     Response.json({ message: "Server error" }, { status: 500 });

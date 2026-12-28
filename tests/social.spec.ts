@@ -208,6 +208,7 @@ test("platform drafts copy and open the selected text", async ({ page, context }
   await openTab(page, "x.com");
   await page.locator('textarea[aria-label="x.com"]').fill("word ".repeat(70) + TAGS);
   await expect(page.getByRole("button", { name: "Copy text" })).toBeDisabled();
+  page.once("dialog", (dialog) => dialog.accept());
   await page.locator("#draft").fill(LONG_DRAFT);
   await openTab(page, "x.com thread");
   await expect(page.getByRole("button", { name: "Copy part 1" })).toBeEnabled();
@@ -916,3 +917,22 @@ test("OAuth notices, Connect buttons, disconnect and demo isolation", async ({
   await expect(page.getByRole("button", { name: /Publish to/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Copy part 1/ })).toBeEnabled();
 });
+
+for (const platform of ["x.com", "Threads"] as const) {
+  test(`cancelling main draft changes preserves ${platform} edits`, async ({ page }) => {
+    await mockAccounts(page, NONE_CONFIGURED);
+    await loadDraft(page, DRAFT);
+    await openTab(page, platform);
+    const box = page.locator(`textarea[aria-label="${platform}"]`);
+    await box.fill("Keep this " + TAGS);
+    let warning = "";
+    page.once("dialog", async (dialog) => {
+      warning = dialog.message();
+      await dialog.dismiss();
+    });
+    await page.locator("#draft").fill("Replacement");
+    expect(warning).toContain("discard your " + platform + " edits");
+    await expect(page.locator("#draft")).toHaveValue(DRAFT);
+    await expect(box).toHaveValue("Keep this " + TAGS);
+  });
+}

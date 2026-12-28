@@ -24,7 +24,7 @@ ShipPing helps developers turn voice notes and public GitHub commits into editab
 | Privacy policy URL | https://ship-ping.vercel.app/privacy |
 | Logo | public/ship-ping-logo.png |
 
-Confirm the production domain and Page ownership before submitting these values. Replace the `[CONTACT EMAIL]` placeholder on `/privacy` before using it in an application.
+Confirm the production domain and Page ownership before submitting these values. Verify the maintainer link on `/privacy` and provide a monitored private contact channel for deletion requests.
 
 ## App products, redirect and environment
 

@@ -129,7 +129,9 @@ export default function PrivacyPage() {
           The Studio keeps your working draft in this browser&rsquo;s{" "}
           <code>sessionStorage</code> for this site so it survives the sign-in
           redirect and a reload in the same tab; it is cleared when the tab or
-          browser session ends:
+          browser session ends. Older drafts saved in local storage can still
+          be restored until you clear them. Platform-specific edits are
+          temporary and can be lost on reload or sign-in.
         </p>
         <ul>
           <li>
@@ -180,7 +182,8 @@ export default function PrivacyPage() {
         </p>
         <p>
           For other privacy or deletion requests, contact{" "}
-          <strong>[CONTACT EMAIL]</strong>.
+          <a href="https://github.com/lechakrawarthy">the maintainer on GitHub</a>.
+          Please keep private details out of public issues.
         </p>
       </section>
 

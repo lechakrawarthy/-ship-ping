@@ -133,11 +133,11 @@ export default function Studio({
   const [message, say] = useState("");
   const [status, notify] = useState("");
   const [ready, start] = useState(false);
-  const [linkedInEdited, setLinkedInEdited] = useState(false);
+  const [editedPlatforms, setEditedPlatforms] = useState("");
   function canReplaceDraft() {
-    if (!linkedInEdited) return true;
+    if (!editedPlatforms) return true;
     return window.confirm(
-      "Editing the main draft will discard your LinkedIn edits. Continue?",
+      `Editing the main draft will discard your ${editedPlatforms} edits. Continue?`,
     );
   }
   const [accounts, setAccounts] = useState<AccountsResponse["accounts"] | null>(
@@ -754,7 +754,7 @@ export default function Studio({
             onXRefresh={loadXStatus}
             allowPublish={!demo}
             onAccountsChanged={() => loadAccounts(true)}
-            onLinkedInEditsChange={setLinkedInEdited}
+            onPlatformEditsChange={setEditedPlatforms}
             markdown={
               <>
                 <div className="row switch">
