@@ -1,4 +1,5 @@
 "use client";
+import { commits, recordedNote, recordedDraft, Recorded } from "./recorded";
 import Markdown from "react-markdown";
 import { provider } from "./provider";
 import { Narrator } from "./narrator";
@@ -39,19 +40,25 @@ const first = {
 };
 export default function Studio({
   live: serverKey,
+  recorded,
   demo,
 }: {
   live: boolean;
+  recorded: boolean;
   demo: boolean;
 }) {
   const [key, connect] = useState("");
   const [preview, showPreview] = useState(false);
   const live = serverKey || !!key;
   const ai = provider(key);
-  const [note, write] = useState(demo ? sample : "");
+  const [note, write] = useState(recorded ? recordedNote : demo ? sample : "");
   const [repo, changeRepo] = useState(demo ? "lechakrawarthy/-ship-ping" : "");
-  const [changes, list] = useState<Change[]>(demo ? [first] : []);
-  const [chosen, choose] = useState<Change[]>(demo ? [first] : []);
+  const [changes, list] = useState<Change[]>(
+    recorded ? commits : demo ? [first] : [],
+  );
+  const [chosen, choose] = useState<Change[]>(
+    recorded ? commits : demo ? [first] : [],
+  );
   const [details, inspect] = useState<
     Record<string, { files: Evidence; count: number }>
   >({});
@@ -75,7 +82,9 @@ export default function Studio({
   }
   const [event, toggle] = useState(true);
   const [book, openBook] = useState(() =>
-    editions(demo ? format(sample, [first], true) : ""),
+    editions(
+      recorded ? recordedDraft : demo ? format(sample, [first], true) : "",
+    ),
   );
   const draft = current(book);
   const edit = (text: string) => openBook(revise(book, text));
@@ -272,7 +281,9 @@ export default function Studio({
           </span>
           <p>
             {demo
-              ? "Try a sample draft. Changes here are temporary."
+              ? recorded
+                ? "Recorded example. Inspect a claim, apply the edit and copy your draft. Nothing is saved."
+                : "Try a sample draft. Changes here are temporary."
               : live
                 ? "Your chosen inputs go to Sarvam. Drafts stay in this browser."
                 : "Type or record for playback. Connect your own key for AI."}
@@ -323,7 +334,7 @@ export default function Studio({
         <section className="panel">
           <h3>
             <Mic />
-            1. Your update
+            1. Record or type an update
           </h3>
           <fieldset disabled={!!busy && busy !== "Audio"}>
             <Recorder
@@ -334,6 +345,14 @@ export default function Studio({
             />
           </fieldset>
           <fieldset disabled={!!busy}>
+            <textarea
+              aria-label="Voice note or typed update"
+              value={note}
+              maxLength={3000}
+              onChange={(e) => write(e.target.value)}
+              placeholder="What did you ship? What surprised you?"
+              rows={5}
+            />
             {live && (
               <NoteImport
                 read={ai.screenshot}
@@ -351,17 +370,9 @@ export default function Studio({
               space={3000 - note.length - (note ? 1 : 0)}
               append={(s) => write((n) => [n, s].filter(Boolean).join("\n"))}
             />
-            <textarea
-              aria-label="Voice note or typed update"
-              value={note}
-              maxLength={3000}
-              onChange={(e) => write(e.target.value)}
-              placeholder="What did you ship? What surprised you?"
-              rows={5}
-            />
             <h3>
               <GitBranch />
-              2. GitHub changes
+              2. Pick commits (optional)
             </h3>
             <div className="row">
               <input
@@ -468,7 +479,7 @@ export default function Studio({
         <section className="panel editor">
           <h3>
             <SquarePen />
-            3. Review your post
+            3. Review and copy
           </h3>
           <div className="row switch">
             <button aria-pressed={!preview} onClick={() => showPreview(false)}>
@@ -588,6 +599,27 @@ export default function Studio({
                   <p style={{ whiteSpace: "pre-wrap" }}>{original}</p>
                 </details>
               )}
+            </fieldset>
+          )}
+          {recorded && (
+            <fieldset disabled={!!busy}>
+              <Recorded
+                valid={
+                  draft === recordedDraft &&
+                  note === recordedNote &&
+                  event &&
+                  JSON.stringify(chosen) === JSON.stringify(commits)
+                }
+                apply={(s) => replace(editions(s))}
+                reset={() => {
+                  write(recordedNote);
+                  choose(commits);
+                  list(commits);
+                  changeRepo("lechakrawarthy/-ship-ping");
+                  toggle(true);
+                  replace(editions(recordedDraft));
+                }}
+              />
             </fieldset>
           )}
           {live && draft.trim() && evidence.trim() && !unsafe && (

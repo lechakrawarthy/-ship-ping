@@ -361,3 +361,51 @@
   border: 1px solid #ac9276;
   border-radius: 8px;
 }
+
+.record-line {
+  border-top: 1px solid #bdd4bd;
+  padding: 12px 0;
+}
+.record-line summary {
+  font-size: 15px;
+  line-height: 1.5;
+}
+.record-line span {
+  display: block;
+  font: 500 12px var(--mono);
+  color: #2f5737;
+}
+.proof p {
+  line-height: 1.55;
+  margin: 10px 0;
+}
+.studio summary {
+  cursor: pointer;
+}
+.studio .proof .btn {
+  white-space: normal;
+  max-width: 100%;
+  margin: 4px 0;
+}
+.studio .panel > div.row {
+  flex-wrap: wrap;
+}
+.studio .panel {
+  overflow-wrap: anywhere;
+}
+.studio .connection {
+  overflow-wrap: anywhere;
+}
+.studio .panel textarea {
+  font-size: 16px;
+}
+.studio details.proof:not([open]) {
+  padding: 10px 14px;
+  font-size: 14px;
+}
+.studio .translation .row {
+  flex-wrap: wrap;
+}
+.studio .translation select {
+  flex: 1 1 120px;
+}

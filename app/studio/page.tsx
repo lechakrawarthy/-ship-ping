@@ -7,6 +7,14 @@ export default async function Page({
 }: {
   searchParams: Promise<{ demo?: string }>;
 }) {
-  const demo = (await searchParams).demo === "1";
-  return <Studio key={String(demo)} demo={demo} live={!demo && configured()} />;
+  const mode = (await searchParams).demo;
+  const demo = mode === "1" || mode === "proof";
+  return (
+    <Studio
+      key={mode || "real"}
+      recorded={mode === "proof"}
+      demo={demo}
+      live={!demo && configured()}
+    />
+  );
 }

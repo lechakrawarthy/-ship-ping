@@ -35,11 +35,12 @@ export function Review({
   return (
     <details className="proof">
       <summary>
-        <ShieldCheck size={17} /> Check against sources
+        <ShieldCheck size={17} /> Check my draft against my note and commits
       </summary>
       <p>
-        Send your note, selected commit titles and draft to Sarvam. Scores
-        estimate support from these sources only.
+        Prism compares each claim with the text below. It does not search the
+        web for plagiarism. Checking sends your note, commit titles and draft to
+        Sarvam.
       </p>
       <blockquote>{source}</blockquote>
       <fieldset disabled={disabled || !!busy}>

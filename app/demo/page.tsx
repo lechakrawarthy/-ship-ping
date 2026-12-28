@@ -111,8 +111,8 @@ export default function Tour() {
                 <ArrowRight size={18} />
               </button>
             ) : (
-              <Link className="btn dark" href="/studio">
-                Open the Studio
+              <Link className="btn dark" href="/studio?demo=proof">
+                Edit this example
               </Link>
             )}
             {step > 0 && (
