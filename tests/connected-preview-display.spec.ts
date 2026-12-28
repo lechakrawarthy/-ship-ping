@@ -11,6 +11,9 @@ test("connected account details appear in each preview", async ({ page }) => {
     linkedin: { configured: true, account: null },
   };
   await page.route("**/api/social/accounts", route => route.fulfill({ json: { accounts } }));
+  await page.route("**/api/auth/x/status", route => route.fulfill({ json: {
+    configured: true, connected: true, name: "@xexample", id: "x-1", publishing: true,
+  } }));
   await page.route("**/api/auth/linkedin/status", route => route.fulfill({ json: {
     configured: true, connected: true, publishEnabled: true,
     name: "linkedin Example", headline: "Developer", avatar: null,
@@ -21,7 +24,9 @@ test("connected account details appear in each preview", async ({ page }) => {
     await tabs.getByRole("tab", { name: label, exact: true }).click();
     const preview = page.getByRole("region", { name: `${label} preview`, exact: true });
     await expect(preview.getByText("Connected", { exact: false }).first()).toBeVisible();
-    await expect(preview.locator("article").first()).toContainText(id === "threads" ? "threadsexample" : `${id} Example`);
+    await expect(preview.locator("article").first()).toContainText(
+      id === "threads" ? "threadsexample" : id === "x" ? "xexample" : "linkedin Example",
+    );
     await expect(preview).toHaveAttribute("data-theme", id === "linkedin" ? "light" : "dark");
   }
 });

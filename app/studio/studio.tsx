@@ -126,6 +126,13 @@ export default function Studio({
   const [message, say] = useState("");
   const [status, notify] = useState("");
   const [ready, start] = useState(false);
+  const [linkedInEdited, setLinkedInEdited] = useState(false);
+  function canReplaceDraft() {
+    if (!linkedInEdited) return true;
+    return window.confirm(
+      "Editing the main draft will discard your LinkedIn edits. Continue?",
+    );
+  }
   const [accounts, setAccounts] = useState<AccountsResponse["accounts"] | null>(
     null,
   );
@@ -344,6 +351,7 @@ export default function Studio({
     }
   }
   async function create() {
+    if (!canReplaceDraft()) return;
     set("Drafting");
     say("");
     try {
@@ -378,7 +386,10 @@ export default function Studio({
   const original = book.english;
   const savedLanguages = Object.keys(book.copies) as Target[];
   function switchView(active: Target | null) {
-    if (book.active !== active) replace({ ...book, active });
+    if (book.active !== active) {
+      if (!canReplaceDraft()) return;
+      replace({ ...book, active });
+    }
     if (active) selectLanguage(active);
     say("");
   }
@@ -398,6 +409,7 @@ export default function Studio({
       )
     )
       return;
+    if (!canReplaceDraft()) return;
     set("Translating");
     say("");
     try {
@@ -709,6 +721,7 @@ export default function Studio({
             onXRefresh={loadXStatus}
             allowPublish={!demo}
             onAccountsChanged={() => loadAccounts(true)}
+            onLinkedInEditsChange={setLinkedInEdited}
             markdown={<>
           <div className="row switch">
             <button aria-pressed={!preview} onClick={() => showPreview(false)}>
@@ -750,6 +763,7 @@ export default function Studio({
               placeholder="Your editable post will appear here."
               value={draft}
               onChange={(e) => {
+                if (!canReplaceDraft()) return;
                 edit(e.target.value);
                 say("");
               }}
@@ -838,7 +852,7 @@ export default function Studio({
               disabled={!!busy}
               check={ai.check}
               apply={(s) => {
-                replace(revise(book, s));
+                if (canReplaceDraft()) replace(revise(book, s));
               }}
             />
           )}
@@ -872,6 +886,7 @@ export default function Studio({
               <button
                 disabled={!!busy}
                 onClick={() => {
+                  if (!canReplaceDraft()) return;
                   replace(backup);
                   say("Restored previous version.");
                 }}

@@ -168,6 +168,7 @@ export function Variants({
   accountsError,
   allowPublish,
   onAccountsChanged,
+  onLinkedInEditsChange,
   markdown,
 }: {
   text: string;
@@ -183,6 +184,7 @@ export function Variants({
   accountsError: boolean;
   allowPublish: boolean;
   onAccountsChanged: () => unknown;
+  onLinkedInEditsChange?: (edited: boolean) => void;
   markdown: ReactNode;
 }) {
   const [tab, selectTab] = useState<Platform>("X");
@@ -217,6 +219,20 @@ export function Variants({
       ) as Record<Platform, string[]>,
     [text],
   );
+
+  const linkedInEdited = useMemo(() => {
+    const currentParts = edited.LinkedIn;
+    if (!currentParts) return false;
+    const baseParts = generated.LinkedIn;
+    return (
+      currentParts.length !== baseParts.length ||
+      currentParts.some((part, index) => part !== baseParts[index])
+    );
+  }, [edited.LinkedIn, generated.LinkedIn]);
+
+  useEffect(() => {
+    onLinkedInEditsChange?.(linkedInEdited);
+  }, [linkedInEdited, onLinkedInEditsChange]);
 
   useEffect(() => {
     try {

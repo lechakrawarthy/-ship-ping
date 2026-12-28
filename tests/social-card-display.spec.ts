@@ -7,6 +7,9 @@ test("disconnected cards leave drafting, previews and copy available", async ({ 
   await page.route("**/api/social/accounts", route => route.fulfill({ json: {
     accounts: Object.fromEntries(["x", "linkedin", "threads"].map(id => [id, { configured: false, account: null }])),
   } }));
+  await page.route("**/api/auth/x/status", route => route.fulfill({ json: {
+    configured: false, connected: false, name: null, id: null, publishing: false,
+  } }));
   await page.goto("/studio");
   const cards = page.locator(".social-card");
   await expect(cards).toHaveCount(3);
@@ -22,20 +25,24 @@ test("disconnected cards leave drafting, previews and copy available", async ({ 
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("A small update from today.");
 });
 
-test("cards display the name supplied by the current response", async ({ page }) => {
-  let name = "First Example";
+test("x.com card displays the name supplied by the current status response", async ({ page }) => {
+  let name = "@FirstExample";
+  await page.route("**/api/auth/x/status", route => route.fulfill({ json: {
+    configured: true, connected: true, name, id: "x-1", publishing: true,
+  } }));
   await page.route("**/api/social/accounts", route => route.fulfill({ json: {
     accounts: {
-      x: { configured: true, account: { name, handle: "example" } },
+      x: { configured: false, account: null },
       linkedin: { configured: false, account: null },
       threads: { configured: false, account: null },
     },
   } }));
   await page.goto("/studio");
   const card = page.locator('.social-card[data-platform="x"]');
-  await expect(card.getByText("Connected as First Example")).toBeVisible();
-  name = "Second Example";
+  await expect(card.getByText("Connected as @FirstExample")).toBeVisible();
+  await expect(card.getByText("Posting enabled")).toBeVisible();
+  name = "@SecondExample";
   await page.reload();
-  await expect(card.getByText("Connected as Second Example")).toBeVisible();
-  await expect(card.getByText("Connected as First Example")).toHaveCount(0);
+  await expect(card.getByText("Connected as @SecondExample")).toBeVisible();
+  await expect(card.getByText("Connected as @FirstExample")).toHaveCount(0);
 });

@@ -30,6 +30,14 @@ type Accounts = {
   linkedin: PlatformStatus;
   threads: PlatformStatus;
 };
+type XStatus = {
+  configured: boolean;
+  connected: boolean;
+  name: string | null;
+  id: string | null;
+  publishing: boolean;
+  missing?: string[];
+};
 type PublishedPart = { index: number; id: string; url: string };
 
 const NONE_CONFIGURED: Accounts = {
@@ -50,6 +58,47 @@ function connectedX(): Accounts {
     linkedin: { configured: false, account: null },
     threads: { configured: false, account: null },
   };
+}
+
+function connectedThreads(): Accounts {
+  return {
+    x: { configured: false, account: null },
+    linkedin: { configured: false, account: null },
+    threads: {
+      configured: true,
+      account: { id: "th-1", name: "Asha Rao", handle: "asharao" },
+    },
+  };
+}
+
+function connectedXStatus(): XStatus {
+  return {
+    configured: true,
+    connected: true,
+    name: "@asharao",
+    id: "x-account-1",
+    publishing: true,
+  };
+}
+
+function disconnectedXStatus(): XStatus {
+  return {
+    configured: true,
+    connected: false,
+    name: null,
+    id: null,
+    publishing: false,
+  };
+}
+
+/** Mutable x.com status response so tests can flip connection state. */
+async function mockXStatus(page: Page, initial: XStatus) {
+  const state = { current: initial, calls: 0 };
+  await page.route("**/api/auth/x/status", async (route) => {
+    state.calls++;
+    await route.fulfill({ json: state.current });
+  });
+  return state;
 }
 
 function configuredNone(): Accounts {
@@ -167,12 +216,38 @@ test("platform drafts copy and open the selected text", async ({ page, context }
   await expect(previewPanel(page, "x.com").locator("article")).toHaveCount(partCount);
 });
 
-test("editing the source refreshes platform drafts", async ({ page }) => {
+test("editing the source warns before discarding LinkedIn edits", async ({ page }) => {
   await mockAccounts(page, NONE_CONFIGURED);
   await loadDraft(page, DRAFT);
-  await page.locator('textarea[aria-label="LinkedIn"]').fill("Edited " + TAGS);
+  const linkedinBox = page.locator('textarea[aria-label="LinkedIn"]');
+  await linkedinBox.fill("Edited " + TAGS);
+  await expect(
+    page.getByRole("region", { name: "LinkedIn preview", exact: true }).locator("article"),
+  ).toContainText("Edited");
+
+  // Cancelling the warning keeps the main draft and the LinkedIn edit.
+  const cancelled = new Promise<string>((resolve) => {
+    page.once("dialog", (dialog) => {
+      resolve(dialog.message());
+      void dialog.dismiss();
+    });
+  });
   await page.locator("#draft").fill(DRAFT + " Updated.");
-  await expect(page.locator('textarea[aria-label="LinkedIn"]')).toHaveValue(/Updated/);
+  expect(await cancelled).toContain("discard your LinkedIn edits");
+  await expect(page.locator("#draft")).toHaveValue(DRAFT);
+  await expect(linkedinBox).toHaveValue("Edited " + TAGS);
+
+  // Accepting the warning updates the main draft and refreshes platform drafts.
+  const accepted = new Promise<string>((resolve) => {
+    page.once("dialog", (dialog) => {
+      resolve(dialog.message());
+      void dialog.accept();
+    });
+  });
+  await page.locator("#draft").fill(DRAFT + " Updated.");
+  expect(await accepted).toContain("discard your LinkedIn edits");
+  await expect(page.locator("#draft")).toHaveValue(DRAFT + " Updated.");
+  await expect(linkedinBox).toHaveValue(/Updated/);
 });
 
 test("Preview as identity is saved locally and removed on clear", async ({
@@ -254,14 +329,15 @@ test("Preview as identity is saved locally and removed on clear", async ({
   await expect(xp.locator("article strong")).toHaveText("Meera Iyer");
 });
 
-test("connected x.com publish: confirm dialog, double-click guard, success and Radar prefill", async ({
+test("connected x.com publish: confirm dialog, double-click guard, success and dismiss", async ({
   page,
 }) => {
   test.setTimeout(90000);
   await page.setViewportSize({ width: 1366, height: 900 });
-  const accounts = await mockAccounts(page, connectedX());
+  await mockAccounts(page, NONE_CONFIGURED);
+  const xStatus = await mockXStatus(page, connectedXStatus());
 
-  const bodies: Array<{ parts: string[]; resumeToken?: string }> = [];
+  const bodies: Array<{ text: string; account?: string; confirm?: boolean }> = [];
   let releaseGate: () => void = () => {};
   const gate = new Promise<void>((resolve) => {
     releaseGate = resolve;
@@ -272,26 +348,22 @@ test("connected x.com publish: confirm dialog, double-click guard, success and R
     bodies.push(request.postDataJSON());
     await gate;
     await route.fulfill({
-      json: {
-        ok: true,
-        platform: "x",
-        account: X_ACCOUNT,
-        posted: [
-          { index: 0, id: "99", url: "https://x.com/asharao/status/99" },
-        ],
-        urls: ["https://x.com/asharao/status/99"],
-      },
+      json: { url: "https://x.com/asharao/status/99" },
     });
   });
 
   await loadDraft(page, DRAFT_NO_LINK);
-  // Connected account details fill the preview until a saved identity overrides them.
+  // Connected account details fill the x.com card and preview.
   await expect(page.locator(".social-panel")).toContainText("Connected");
-  await expect(page.locator(".social-panel")).toContainText("Asha Rao");
-  await expect(page.locator(".social-panel")).toContainText("@asharao");
+  await expect(page.locator(".social-panel")).toContainText(
+    "Connected as @asharao",
+  );
+  await expect(page.locator(".social-panel")).toContainText(
+    "Posting enabled",
+  );
   await openTab(page, "x.com");
   const xp = previewPanel(page, "x.com");
-  await expect(xp.locator("article strong")).toHaveText("Asha Rao");
+  await expect(xp.locator("article strong")).toHaveText("asharao");
   await expect(xp.locator("article strong + span")).toHaveText(
     "@asharao · now",
   );
@@ -300,10 +372,9 @@ test("connected x.com publish: confirm dialog, double-click guard, success and R
   await expect(page.getByTestId("x-cost")).toContainText(
     "Estimated x.com API cost: $0.015",
   );
-  const publishButton = page.getByRole("button", { name: "Publish to x.com" });
+  const publishButton = page.getByRole("button", { name: "Post to x.com" });
   await expect(publishButton).toBeVisible();
   const xValue = await page.locator('textarea[aria-label="x.com"]').inputValue();
-  const previewTextCost = await page.getByTestId("x-cost").innerText();
 
   // Open the confirm dialog and inspect its facts.
   await publishButton.click();
@@ -311,27 +382,19 @@ test("connected x.com publish: confirm dialog, double-click guard, success and R
   await expect(dialog).toBeVisible();
   await expect(dialog).toHaveAttribute("aria-modal", "true");
   await expect(
-    dialog.getByRole("heading", { name: "Publish to x.com?" }),
+    dialog.getByRole("heading", { name: "Post to x.com?" }),
   ).toBeVisible();
   await expect(dialog).toContainText(
     "This posts publicly right now from your connected account.",
   );
   await expect(dialog.locator(".confirm-facts")).toContainText("x.com");
-  await expect(dialog.locator(".confirm-account")).toContainText(
-    "Asha Rao (@asharao)",
-  );
-  await expect(dialog.locator(".confirm-account .pr-avatar")).toHaveCount(0);
-  await expect(
-    dialog.locator(".confirm-account .social-avatar-fallback"),
-  ).toHaveText("AR");
+  await expect(dialog.locator(".confirm-account")).toContainText("@asharao");
   await expect(dialog.locator(".confirm-parts pre")).toHaveText(xValue);
-  await expect(dialog.getByTestId("x-cost")).toContainText("$0.015");
-  expect(await dialog.getByTestId("x-cost").innerText()).toBe(previewTextCost);
-  const publishNow = dialog.getByRole("button", { name: "Publish now" });
-  await expect(publishNow).toBeFocused();
-  await expect(
-    dialog.getByRole("button", { name: "Publish 1 post" }),
-  ).toHaveCount(0);
+  await expect(dialog.getByTestId("x-publish-cost")).toContainText(
+    "Estimated x.com API cost: $0.015",
+  );
+  const postNow = dialog.getByRole("button", { name: "Post now" });
+  await expect(postNow).toBeFocused();
 
   // Cancel closes without sending anything; Escape does the same.
   await dialog.getByRole("button", { name: "Cancel" }).click();
@@ -346,8 +409,8 @@ test("connected x.com publish: confirm dialog, double-click guard, success and R
 
   // Reopen and publish: the button locks while in flight and a double click sends one request.
   await publishButton.click();
-  await dialog.getByRole("button", { name: "Publish now" }).click();
-  const busy = dialog.getByRole("button", { name: "Publishing…" });
+  await dialog.getByRole("button", { name: "Post now" }).click();
+  const busy = dialog.getByRole("button", { name: "Posting…" });
   await expect(busy).toBeDisabled();
   await expect(busy).toHaveAttribute("aria-busy", "true");
   await dialog
@@ -359,46 +422,33 @@ test("connected x.com publish: confirm dialog, double-click guard, success and R
   await expect(dialog).toBeVisible();
   await busy.evaluate((element) => (element as HTMLButtonElement).click());
   expect(bodies.length).toBe(1);
-  expect(bodies[0]).toEqual({ parts: [xValue] });
+  expect(bodies[0]).toEqual({
+    text: xValue,
+    account: "x-account-1",
+    confirm: true,
+  });
 
   releaseGate();
   await expect(dialog).toHaveCount(0);
-  const success = page.locator(".publish-result.is-success");
+  const success = page.locator(".x-publish .publish-result.is-success");
   await expect(success).toBeVisible();
-  await expect(success).toContainText("Published 1 post to x.com.");
+  await expect(success).toContainText("Posted 1 post to x.com.");
   await expect(
-    success.getByRole("link", { name: "View post ↗" }),
+    success.getByRole("link", { name: /View post/ }),
   ).toHaveAttribute("href", "https://x.com/asharao/status/99");
-  await expect(
-    success.getByRole("link", { name: "Log in Ping Radar" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Publish to x.com" }),
-  ).toBeVisible();
-  expect(accounts.calls).toBeGreaterThanOrEqual(1);
+  await success.getByRole("button", { name: "Dismiss" }).click();
+  await expect(page.locator(".x-publish .publish-result")).toHaveCount(0);
+  expect(xStatus.calls).toBeGreaterThanOrEqual(1);
   expect(bodies.length).toBe(1);
-
-  // Logging in Ping Radar stores a one-time prefill and lands on the prefilled form.
-  await success.getByRole("link", { name: "Log in Ping Radar" }).click();
-  await expect(page).toHaveURL(/\/radar\?log=1$/);
-  await expect(page.getByLabel("Public post URL")).toHaveValue(
-    "https://x.com/asharao/status/99",
-  );
-  await expect(page.getByLabel("Journal summary")).toHaveValue(xValue);
-  expect(
-    await page.evaluate(() => localStorage.getItem("ping-radar-prefill-v1")),
-  ).toBe(null);
-  // A reload no longer prefills, because the one-time value was removed.
-  await page.goto("/radar?log=1");
-  await expect(page.getByLabel("Public post URL")).toHaveValue("");
 });
 
-test("partial thread failure shows posted parts and resumes only the remainder", async ({
+test("partial Threads failure shows posted parts and resumes only the remainder", async ({
   page,
 }) => {
   test.setTimeout(90000);
   await page.setViewportSize({ width: 1366, height: 900 });
-  await mockAccounts(page, connectedX());
+  await mockAccounts(page, connectedThreads());
+  await mockXStatus(page, disconnectedXStatus());
 
   const bodies: Array<{ parts: string[]; resumeToken?: string }> = [];
   let releaseResume: () => void = () => {};
@@ -408,9 +458,9 @@ test("partial thread failure shows posted parts and resumes only the remainder",
   const postedFirst: PublishedPart = {
     index: 0,
     id: "p1",
-    url: "https://x.com/asharao/status/p1",
+    url: "https://www.threads.com/@asharao/post/p1",
   };
-  await page.route("**/api/publish/x", async (route) => {
+  await page.route("**/api/publish/threads", async (route) => {
     const body = route.request().postDataJSON();
     bodies.push(body);
     if (bodies.length === 1) {
@@ -418,7 +468,7 @@ test("partial thread failure shows posted parts and resumes only the remainder",
         status: 502,
         json: {
           ok: false,
-          error: "x.com rejected this post (400): Duplicate content",
+          error: "Threads rejected this post (400): Duplicate content",
           reconnect: false,
           posted: [postedFirst],
           partial: true,
@@ -431,69 +481,68 @@ test("partial thread failure shows posted parts and resumes only the remainder",
     await route.fulfill({
       json: {
         ok: true,
-        platform: "x",
-        account: X_ACCOUNT,
+        platform: "threads",
+        account: { id: "th-1", name: "Asha Rao", handle: "asharao" },
         posted: [
           postedFirst,
-          { index: 1, id: "p2", url: "https://x.com/asharao/status/p2" },
-          { index: 2, id: "p3", url: "https://x.com/asharao/status/p3" },
+          {
+            index: 1,
+            id: "p2",
+            url: "https://www.threads.com/@asharao/post/p2",
+          },
         ],
         urls: [
           postedFirst.url,
-          "https://x.com/asharao/status/p2",
-          "https://x.com/asharao/status/p3",
+          "https://www.threads.com/@asharao/post/p2",
         ],
       },
     });
   });
 
   await loadDraft(page, LONG_DRAFT);
-  await openTab(page, "x.com thread");
-  const partBoxes = page.locator('textarea[aria-label^="x.com thread part "]');
+  await openTab(page, "Threads");
+  const partBoxes = page.locator('textarea[aria-label^="Threads part "]');
   const partCount = await partBoxes.count();
-  expect(partCount).toBe(3);
+  expect(partCount).toBe(2);
   const partValues: string[] = [];
   for (let i = 0; i < partCount; i++)
     partValues.push(await partBoxes.nth(i).inputValue());
 
-  await page.getByRole("button", { name: "Publish to x.com" }).click();
+  await page.getByRole("button", { name: "Publish to Threads" }).click();
   const dialog = page.getByRole("dialog");
   await expect(
-    dialog.getByRole("heading", { name: "Publish to x.com?" }),
+    dialog.getByRole("heading", { name: "Publish to Threads?" }),
   ).toBeVisible();
   await expect(dialog.locator(".confirm-facts")).toContainText(
-    "x.com · 3 connected posts",
+    "Threads · 2 connected posts",
   );
-  await expect(dialog.locator(".confirm-parts pre")).toHaveCount(3);
-  for (let i = 0; i < 3; i++)
+  await expect(dialog.locator(".confirm-parts pre")).toHaveCount(2);
+  for (let i = 0; i < 2; i++)
     await expect(dialog.locator(".confirm-parts pre").nth(i)).toHaveText(
       partValues[i],
     );
   await expect(dialog.locator(".confirm-warning")).toContainText(
-    "x.com posts these in order as connected replies. If a later part fails, earlier parts stay published.",
+    "Threads posts these in order as connected replies. If a later part fails, earlier parts stay published.",
   );
-  await expect(dialog.getByTestId("x-cost")).toContainText(
-    "Estimated x.com API cost",
-  );
-  await dialog.getByRole("button", { name: "Publish 3 posts" }).click();
+  await dialog.getByRole("button", { name: "Publish 2 posts" }).click();
 
   await expect(dialog).toHaveCount(0);
   const partial = page.locator(".publish-result.is-partial");
   await expect(partial).toBeVisible();
   await expect(partial.locator(".publish-result-title")).toContainText(
-    "Stopped after 1 of 3 posts",
+    "Stopped after 1 of 2 posts",
   );
   await expect(partial).toContainText(
-    "x.com rejected this post (400): Duplicate content",
+    "Threads rejected this post (400): Duplicate content",
   );
   await expect(
     partial.getByRole("link", { name: "View post 1 ↗" }),
   ).toHaveAttribute("href", postedFirst.url);
   await expect(partial).toContainText(
-    "Resuming sends only the remaining 2 parts. The text must stay unchanged.",
+    "Resuming sends only the remaining 1 part. The text must stay unchanged.",
   );
   await expect(
-    partial.getByRole("button", { name: /Resume remaining 2 parts/ }),
+    partial.getByRole("button", { name: /Resume remaining 1 part/ }),
   ).toBeVisible();
   await expect(
     partial.getByRole("link", { name: "Log in Ping Radar" }),
@@ -502,7 +551,7 @@ test("partial thread failure shows posted parts and resumes only the remainder",
   expect(bodies[0]).toEqual({ parts: partValues });
 
   await partial
-    .getByRole("button", { name: /Resume remaining 2 parts/ })
+    .getByRole("button", { name: /Resume remaining 1 part/ })
     .click();
   await expect(
     partial.getByRole("button", { name: /Resuming…/ }),
@@ -516,17 +565,13 @@ test("partial thread failure shows posted parts and resumes only the remainder",
 
   const success = page.locator(".publish-result.is-success");
   await expect(success).toBeVisible();
-  await expect(success).toContainText("Published 3 posts to x.com.");
+  await expect(success).toContainText("Published 2 posts to Threads.");
   const links = success.locator(".posted-links a");
-  await expect(links).toHaveCount(3);
+  await expect(links).toHaveCount(2);
   await expect(links.nth(0)).toHaveAttribute("href", postedFirst.url);
   await expect(links.nth(1)).toHaveAttribute(
     "href",
-    "https://x.com/asharao/status/p2",
-  );
-  await expect(links.nth(2)).toHaveAttribute(
-    "href",
-    "https://x.com/asharao/status/p3",
+    "https://www.threads.com/@asharao/post/p2",
   );
   await expect(
     success.getByRole("link", { name: "Log in Ping Radar" }),
@@ -538,31 +583,36 @@ test("unclear outcome never offers resume or retries automatically", async ({
   page,
 }) => {
   test.setTimeout(60000);
-  await mockAccounts(page, connectedX());
+  await mockAccounts(page, connectedThreads());
+  await mockXStatus(page, disconnectedXStatus());
   let requests = 0;
-  await page.route("**/api/publish/x", async (route) => {
+  await page.route("**/api/publish/threads", async (route) => {
     requests++;
     await route.fulfill({
       status: 502,
       json: {
         ok: false,
         error:
-          "x.com did not confirm whether this post was created. Check your x.com account before trying again.",
+          "Threads did not confirm whether this post was created. Check your Threads account before trying again.",
         reconnect: false,
         unclear: true,
         unclearAt: 1,
         posted: [
-          { index: 0, id: "p1", url: "https://x.com/asharao/status/p1" },
+          {
+            index: 0,
+            id: "p1",
+            url: "https://www.threads.com/@asharao/post/p1",
+          },
         ],
       },
     });
   });
   await loadDraft(page, LONG_DRAFT);
-  await openTab(page, "x.com thread");
-  await page.getByRole("button", { name: "Publish to x.com" }).click();
+  await openTab(page, "Threads");
+  await page.getByRole("button", { name: "Publish to Threads" }).click();
   await page
     .getByRole("dialog")
-    .getByRole("button", { name: /^Publish 3 posts$/ })
+    .getByRole("button", { name: /^Publish 2 posts$/ })
     .click();
 
   const unclear = page.locator(".publish-result.is-unclear");
@@ -571,14 +621,14 @@ test("unclear outcome never offers resume or retries automatically", async ({
     "Needs a manual check",
   );
   await expect(unclear).toContainText(
-    "x.com did not confirm whether this post was created. Check your x.com account before trying again.",
+    "Threads did not confirm whether this post was created. Check your Threads account before trying again.",
   );
   await expect(unclear).toContainText(
     "Part 2 could not be confirmed. Nothing is retried automatically.",
   );
   await expect(
     unclear.getByRole("link", { name: "View post 1 ↗" }),
-  ).toHaveAttribute("href", "https://x.com/asharao/status/p1");
+  ).toHaveAttribute("href", "https://www.threads.com/@asharao/post/p1");
   await expect(unclear.getByRole("button", { name: /Resume/ })).toHaveCount(0);
   await expect(
     unclear.getByRole("link", { name: "Log in Ping Radar" }),
@@ -596,15 +646,16 @@ test("network drop during publish is reported as unclear without automatic retry
   page,
 }) => {
   test.setTimeout(60000);
-  await mockAccounts(page, connectedX());
+  await mockAccounts(page, connectedThreads());
+  await mockXStatus(page, disconnectedXStatus());
   let requests = 0;
-  await page.route("**/api/publish/x", async (route) => {
+  await page.route("**/api/publish/threads", async (route) => {
     requests++;
     await route.abort("connectionreset");
   });
   await loadDraft(page, DRAFT_NO_LINK);
-  await openTab(page, "x.com");
-  await page.getByRole("button", { name: "Publish to x.com" }).click();
+  await openTab(page, "Threads");
+  await page.getByRole("button", { name: "Publish to Threads" }).click();
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Publish now" })
@@ -613,7 +664,7 @@ test("network drop during publish is reported as unclear without automatic retry
   const unclear = page.locator(".publish-result.is-unclear");
   await expect(unclear).toBeVisible();
   await expect(unclear).toContainText(
-    "Could not confirm whether x.com published anything. Check your x.com account before trying again.",
+    "Could not confirm whether Threads published anything. Check your Threads account before trying again.",
   );
   await expect(unclear.getByRole("button", { name: /Resume/ })).toHaveCount(0);
   await page.waitForTimeout(700);
@@ -624,24 +675,25 @@ test("expired connection on publish asks to reconnect, refreshes accounts and hi
   page,
 }) => {
   test.setTimeout(60000);
-  const accounts = await mockAccounts(page, connectedX());
+  const accounts = await mockAccounts(page, connectedThreads());
+  await mockXStatus(page, disconnectedXStatus());
   let requests = 0;
-  await page.route("**/api/publish/x", async (route) => {
+  await page.route("**/api/publish/threads", async (route) => {
     requests++;
     accounts.current = configuredNone();
     await route.fulfill({
       status: 401,
       json: {
         ok: false,
-        error: "Your x.com connection expired. Reconnect x.com and try again.",
+        error: "Your Threads connection expired. Reconnect Threads and try again.",
         reconnect: true,
         posted: [],
       },
     });
   });
   await loadDraft(page, DRAFT_NO_LINK);
-  await openTab(page, "x.com");
-  await page.getByRole("button", { name: "Publish to x.com" }).click();
+  await openTab(page, "Threads");
+  await page.getByRole("button", { name: "Publish to Threads" }).click();
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Publish now" })
@@ -650,24 +702,26 @@ test("expired connection on publish asks to reconnect, refreshes accounts and hi
   const result = page.locator(".publish-result.is-error");
   await expect(result).toBeVisible();
   await expect(result.locator(".publish-result-title")).toContainText(
-    "Not published to x.com",
+    "Not published to Threads",
   );
   await expect(result).toContainText(
-    "Your x.com connection expired. Reconnect x.com and try again.",
+    "Your Threads connection expired. Reconnect Threads and try again.",
   );
-  await expect(result).toContainText("Reconnect x.com above, then try again.");
+  await expect(result).toContainText(
+    "Reconnect Threads above, then try again.",
+  );
   await expect(result.getByRole("button", { name: /Resume/ })).toHaveCount(0);
 
   // Accounts are reloaded; the card flips to "Not connected" and publish disappears.
   await expect.poll(() => accounts.calls).toBeGreaterThanOrEqual(2);
-  const card = page.locator('.social-card[data-platform="x"]');
+  const card = page.locator('.social-card[data-platform="threads"]');
   await expect(card).toContainText("Not connected");
-  await expect(card.getByRole("link", { name: "Connect x.com" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Publish to x.com" })).toHaveCount(
-    0,
-  );
+  await expect(card.getByRole("link", { name: "Connect Threads" })).toBeVisible();
   await expect(
-    page.getByText("Connect x.com above to publish directly from here."),
+    page.getByRole("button", { name: "Publish to Threads" }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByText("Connect Threads above to publish directly from here."),
   ).toBeVisible();
   await result.getByRole("button", { name: "Dismiss" }).click();
   await expect(page.locator(".publish-result")).toHaveCount(0);
@@ -679,35 +733,42 @@ test("390px layout keeps tabs, dialog and results inside the viewport", async ({
 }) => {
   test.setTimeout(60000);
   await page.setViewportSize({ width: 390, height: 844 });
-  await mockAccounts(page, connectedX());
+  await mockAccounts(page, connectedThreads());
+  await mockXStatus(page, disconnectedXStatus());
   let bodies = 0;
-  await page.route("**/api/publish/x", async (route) => {
+  await page.route("**/api/publish/threads", async (route) => {
     bodies++;
     await route.fulfill({
       json: {
         ok: true,
-        platform: "x",
-        account: X_ACCOUNT,
+        platform: "threads",
+        account: { id: "th-1", name: "Asha Rao", handle: "asharao" },
         posted: [
-          { index: 0, id: "m1", url: "https://x.com/asharao/status/m1" },
-          { index: 1, id: "m2", url: "https://x.com/asharao/status/m2" },
-          { index: 2, id: "m3", url: "https://x.com/asharao/status/m3" },
+          {
+            index: 0,
+            id: "m1",
+            url: "https://www.threads.com/@asharao/post/m1",
+          },
+          {
+            index: 1,
+            id: "m2",
+            url: "https://www.threads.com/@asharao/post/m2",
+          },
         ],
         urls: [
-          "https://x.com/asharao/status/m1",
-          "https://x.com/asharao/status/m2",
-          "https://x.com/asharao/status/m3",
+          "https://www.threads.com/@asharao/post/m1",
+          "https://www.threads.com/@asharao/post/m2",
         ],
       },
     });
   });
   await loadDraft(page, LONG_DRAFT);
-  await openTab(page, "x.com thread");
+  await openTab(page, "Threads");
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
     .toBe(390);
 
-  await page.getByRole("button", { name: "Publish to x.com" }).click();
+  await page.getByRole("button", { name: "Publish to Threads" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   const box = await dialog.boundingBox();
@@ -717,17 +778,17 @@ test("390px layout keeps tabs, dialog and results inside the viewport", async ({
   expect(box!.y).toBeGreaterThanOrEqual(0);
   expect(box!.y + box!.height).toBeLessThanOrEqual(844);
   await expect(
-    dialog.getByRole("button", { name: "Publish 3 posts" }),
+    dialog.getByRole("button", { name: "Publish 2 posts" }),
   ).toBeInViewport();
   await expect(dialog.getByRole("button", { name: "Cancel" })).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     390,
   );
 
-  await dialog.getByRole("button", { name: "Publish 3 posts" }).click();
+  await dialog.getByRole("button", { name: "Publish 2 posts" }).click();
   const success = page.locator(".publish-result.is-success");
   await expect(success).toBeVisible();
-  await expect(success).toContainText("Published 3 posts to x.com.");
+  await expect(success).toContainText("Published 2 posts to Threads.");
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
     .toBe(390);
@@ -757,6 +818,7 @@ test("OAuth notices, Connect buttons, disconnect and demo isolation", async ({
   await page.route("**/api/auth/linkedin/status", (route) =>
     route.fulfill({ json: linkedinStatus }),
   );
+  const xStatus = await mockXStatus(page, disconnectedXStatus());
   let disconnectCalls = 0;
   let disconnectMethod = "";
   await page.route("**/api/auth/*/disconnect", async (route) => {
@@ -837,11 +899,13 @@ test("OAuth notices, Connect buttons, disconnect and demo isolation", async ({
 
   // Demo mode never offers direct publishing, even when an account is connected.
   accounts.current = connectedX();
+  xStatus.current = connectedXStatus();
   await page.goto("/studio?demo=1");
   await page.getByText("Edit draft and copy", { exact: true }).click();
   await expect(page.locator("#draft")).toHaveValue(/Tanglish/);
   await expect(page.locator(".variants")).toBeVisible();
-  await expect(page.locator(".social-panel")).toContainText("Asha Rao");
+  await expect(page.locator(".social-panel")).toContainText("Sample account");
+  await expect(page.locator(".social-panel")).not.toContainText("Asha Rao");
   await openTab(page, "Threads");
   await expect(page.getByRole("button", { name: /Publish to/ })).toHaveCount(0);
   await expect(

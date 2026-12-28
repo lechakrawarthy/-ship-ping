@@ -122,7 +122,30 @@ for (const width of [1366, 390]) {
     // Edit the LinkedIn text, then confirm before posting.
     await linkedInBox.fill(LINKEDIN_TEXT);
     await expect(preview.locator("article")).toContainText("Edited for LinkedIn.");
+
+    // Copy uses the edited text, with secret and event-tag checks applied to it.
+    await page.getByRole("button", { name: "Copy text" }).click();
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied.replace(/\r\n/g, "\n")).toBe(LINKEDIN_TEXT);
+
     const postButton = page.getByRole("button", { name: "Post to LinkedIn" });
+    await linkedInBox.fill("Edited without event tags.");
+    await expect(page.locator(".variant-blocker")).toContainText(
+      "Include each event tag exactly once",
+    );
+    await expect(page.getByRole("button", { name: "Copy text" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: /Open in LinkedIn/ })).toBeDisabled();
+    await expect(postButton).toHaveCount(0);
+
+    await linkedInBox.fill(LINKEDIN_TEXT + "\napi_key=abcd12345");
+    await expect(page.locator(".variant-blocker")).toContainText(
+      "Remove possible credentials",
+    );
+    await expect(page.getByRole("button", { name: "Copy text" })).toBeDisabled();
+    await expect(postButton).toHaveCount(0);
+    expect(publishBodies.length).toBe(0);
+
+    await linkedInBox.fill(LINKEDIN_TEXT);
     await expect(postButton).toBeVisible();
     await postButton.click();
     const dialog = page.getByRole("dialog");
