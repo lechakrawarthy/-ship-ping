@@ -71,6 +71,12 @@ export default function Home() {
           draft yourself <ArrowRight size={18} />
         </Link>
       </div>
+      <div className="wrap">
+        <Link className="tour" href="/story">
+          <GitBranch size={18} /> Build story · How we fixed the second
+          translation <ArrowRight size={18} />
+        </Link>
+      </div>
       <section id="how">
         <div className="wrap">
           <h2>

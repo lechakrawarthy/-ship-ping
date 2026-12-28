@@ -409,3 +409,26 @@
 .studio .translation select {
   flex: 1 1 120px;
 }
+
+.studio .proof > :is(select, input, textarea) {
+  margin-top: 10px;
+}
+
+.studio input[aria-label="Public GitHub repository"] {
+  flex: 1;
+  min-width: 0;
+}
+.studio .commits a,
+.studio .row > button.btn:not(.full) {
+  flex-shrink: 0;
+  max-width: 100%;
+}
+.studio .commits label {
+  min-width: 0;
+}
+.studio .commits input {
+  flex-shrink: 0;
+}
+.studio fieldset > .row:has(button + button) {
+  flex-wrap: wrap;
+}

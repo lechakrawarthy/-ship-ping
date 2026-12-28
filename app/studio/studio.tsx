@@ -1,5 +1,6 @@
 "use client";
 import { commits, recordedNote, recordedDraft, Recorded } from "./recorded";
+import { ShareStory } from "./share-story";
 import Markdown from "react-markdown";
 import { provider } from "./provider";
 import { Narrator } from "./narrator";
@@ -639,6 +640,13 @@ export default function Studio({
           )}
           {draft.trim() && !unsafe && !issues.length && (
             <Variants text={draft} />
+          )}
+          {chosen.length > 0 && draft.trim() && !unsafe && (
+            <ShareStory
+              key={JSON.stringify([draft, chosen])}
+              chosen={chosen}
+              draft={draft}
+            />
           )}
           {unsafe ? (
             <p role="alert">
