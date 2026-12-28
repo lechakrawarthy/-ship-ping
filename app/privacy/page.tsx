@@ -145,6 +145,12 @@ export default function PrivacyPage() {
         </p>
         <ul>
           <li>
+            <code>ping-post-v1:</code> entries contain the platform, edited post
+            text, part order, time and tag setting when you choose Save on this
+            device. They remain in this browser until deleted under Saved drafts
+            or cleared with site data. Anyone using this browser profile can read them.
+          </li>
+          <li>
             <code>ping-preview-identity-v1</code>: optional preview name, handle,
             headline and avatar URL.
           </li>

@@ -1202,9 +1202,14 @@ test("publish route publishes LinkedIn and Threads through their adapters", asyn
       profileUrl: "https://www.threads.com/@asha",
     },
   });
+  for (const confirmation of [{account:"77"}, {account:"88",confirm:true}]) {
+    const denied = await published("threads", {parts:["Hello " + TAGS], ...confirmation},
+       {cookie:"ping_threads=" + thSession});
+    assert.equal(denied.status,409);
+  }
   const th = await published(
     "threads",
-    { parts: ["First thread part " + TAGS, "Second thread part"] },
+    { confirm:true, account:"77", parts: ["First thread part " + TAGS, "Second thread part"] },
     { cookie: "ping_threads=" + thSession },
   );
   assert.equal(th.status, 200);

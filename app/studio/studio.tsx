@@ -13,7 +13,8 @@ import LinkedInConnect, {
 import XConnect, { type XDisplay, type XStatus } from "./x-connect";
 import type { AccountsResponse, SocialPlatform } from "../../lib/social/types";
 
-import { useState, useEffect } from "react";
+import { SavedPosts, useSavedPosts, type SavedPost } from "./saved-posts";
+import { useState, useEffect, useRef } from "react";
 import {
   Copy,
   ArrowRight,
@@ -144,6 +145,36 @@ export default function Studio({
   const [message, say] = useState("");
   const [status, notify] = useState("");
   const [ready, start] = useState(false);
+  const library = useSavedPosts(!demo);
+  const sharePanel = useRef<HTMLDetailsElement>(null);
+  const [openVersion, setOpenVersion] = useState(0);
+  const [opened, setOpened] = useState<SavedPost | null>(null);
+  function openSaved(post: SavedPost) {
+    if (
+      (draft.trim() || savedLanguages.length) &&
+      !window.confirm(
+        "Replace the working draft, translations and platform edits with this saved copy? Your note and saved drafts stay here.",
+      )
+    )
+      return;
+    replace(editions(post.parts.join("\n\n")));
+    toggle(post.tags);
+    showPreview(false);
+    setEditedPlatforms("");
+    setOpenVersion((version) => version + 1);
+    setOpened({ ...post });
+    loadPreview(true);
+    say(
+      "Opened a saved " +
+        post.platform +
+        " draft. Review the account and text before posting.",
+    );
+  }
+  useEffect(() => {
+    if (!opened || !sharePanel.current) return;
+    sharePanel.current.open = true;
+    sharePanel.current.scrollIntoView({ block: "start" });
+  }, [opened]);
   const [previewLoaded, loadPreview] = useState(false);
   const [editedPlatforms, setEditedPlatforms] = useState("");
   function canReplaceDraft() {
@@ -419,6 +450,7 @@ export default function Studio({
     if (!draft.trim()) {
       setEditedPlatforms("");
       loadPreview(false);
+      setOpened(null);
     }
   }, [draft]);
   const [language, selectLanguage] = useState<Target>("hi-IN");
@@ -916,8 +948,16 @@ export default function Studio({
           <p role="status">{message}</p>
         </section>
       </div>
+      {!demo && (
+        <SavedPosts
+          library={library}
+          onOpen={openSaved}
+          disabled={!!busy || unsafe}
+        />
+      )}
       {draft.trim() && (
         <details
+          ref={sharePanel}
           hidden={unsafe}
           className="share-draft"
           onToggle={(e) => {
@@ -934,6 +974,9 @@ export default function Studio({
           </summary>
           {previewLoaded && (
             <Variants
+              key={openVersion}
+              initialPost={opened}
+              onSave={library.save}
               text={draft}
               accounts={accounts}
               linkedInDisplay={linkedInDisplay}
@@ -1005,7 +1048,7 @@ export default function Studio({
             onClick={() => {
               if (
                 !window.confirm(
-                  "Clear your note, drafts, translations and selected commits on this device? Your Radar journal stays intact.",
+                  "Clear your note, drafts, translations and selected commits on this device? Saved social drafts and your Radar journal stay intact.",
                 )
               )
                 return;

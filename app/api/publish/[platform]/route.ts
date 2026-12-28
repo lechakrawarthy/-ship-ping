@@ -132,6 +132,12 @@ export async function POST(
       { status: 401, cookies },
     );
 
+  if (platform === "threads" && (record.confirm !== true || record.account !== stored.account.id))
+    return json(
+      { error: "Refresh the Threads account and confirm the post again." },
+      { status: 409, cookies },
+    );
+
   const lockKey = browser.id + ":" + platform;
   if (!acquirePublishLock(lockKey))
     return json(

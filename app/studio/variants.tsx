@@ -18,6 +18,7 @@ import {
   type Measure,
   type Platform,
 } from "../../lib/formats";
+import type { SavedPost } from "./saved-posts";
 import { checkTags, secret } from "../../lib/ping";
 import type {
   Account,
@@ -125,6 +126,8 @@ function postedFrom(value: unknown): PostedPart[] {
 }
 
 export function Variants({
+  initialPost,
+  onSave,
   text,
   accounts,
   linkedInDisplay,
@@ -141,6 +144,8 @@ export function Variants({
   onPlatformEditsChange,
   requireTags,
 }: {
+  initialPost: SavedPost | null;
+  onSave: (snapshot: Omit<SavedPost, "id" | "time">) => boolean;
   text: string;
   accounts: AccountsResponse["accounts"] | null;
   linkedInDisplay: LinkedInDisplay | null;
@@ -157,9 +162,13 @@ export function Variants({
   onPlatformEditsChange?: (edited: string) => void;
   requireTags: boolean;
 }) {
-  const [tab, selectTab] = useState<Platform>("LinkedIn");
+  const [tab, selectTab] = useState<Platform>(
+    initialPost?.platform ?? "LinkedIn",
+  );
   const [sourceText, setSourceText] = useState(text);
-  const [edited, setEdited] = useState<Partial<Record<Platform, string[]>>>({});
+  const [edited, setEdited] = useState<Partial<Record<Platform, string[]>>>(
+    initialPost ? { [initialPost.platform]: initialPost.parts } : {},
+  );
   const [status, setStatus] = useState<Partial<Record<Platform, Status>>>({});
   const [results, setResults] = useState<Partial<Record<Platform, Result>>>({});
   const [savedIdentity, setSavedIdentity] = useState<SavedIdentity | null>(
@@ -476,11 +485,12 @@ export function Variants({
         res = await fetch("/api/publish/" + target.platformId, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(
-            resumeToken
-              ? { parts: target.parts, resumeToken }
-              : { parts: target.parts },
-          ),
+          body: JSON.stringify({
+            parts: target.parts,
+            confirm: true,
+            account: target.account.id,
+            resumeToken,
+          }),
         });
         const raw: unknown = await res.json().catch(() => null);
         data =
@@ -847,6 +857,33 @@ export function Variants({
             })}
 
             <div className="variant-actions">
+              {allowPublish && (tab === "LinkedIn" || tab === "Threads") && (
+                <button
+                  className="btn"
+                  type="button"
+                  disabled={unsafe || emptyParts || tooManyParts || publishing}
+                  onClick={() => {
+                    const saved = onSave({
+                      platform: tab,
+                      parts,
+                      tags: requireTags,
+                    });
+                    setTabStatus(
+                      saved
+                        ? {
+                            kind: "ok",
+                            text: "Saved in this browser. Find it under Saved drafts.",
+                          }
+                        : {
+                            kind: "error",
+                            text: "Could not save the draft. Check browser storage or copy the text.",
+                          },
+                    );
+                  }}
+                >
+                  Save on this device
+                </button>
+              )}
               {parts.length === 1 && (
                 <button
                   type="button"
@@ -880,6 +917,12 @@ export function Variants({
               )}
             </div>
 
+            {allowPublish && (tab === "LinkedIn" || tab === "Threads") && (
+              <p className="variant-hint">
+                Saved drafts stay in this browser. They won’t appear in your{" "}
+                {tab} account.
+              </p>
+            )}
             {isChain && (
               <p className="variant-hint">
                 Open the first post, then paste the remaining parts as replies.

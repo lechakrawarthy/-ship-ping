@@ -548,7 +548,7 @@ test("partial Threads failure shows posted parts and resumes only the remainder"
     partial.getByRole("link", { name: "Log in Ping Radar" }),
   ).toHaveCount(0);
   expect(bodies.length).toBe(1);
-  expect(bodies[0]).toEqual({ parts: partValues });
+  expect(bodies[0]).toEqual({ parts: partValues, confirm: true, account: "th-1" });
 
   await partial
     .getByRole("button", { name: /Resume remaining 1 part/ })
@@ -558,7 +558,7 @@ test("partial Threads failure shows posted parts and resumes only the remainder"
   ).toBeDisabled();
   expect(bodies.length).toBe(2);
   expect(bodies[1]).toEqual({
-    parts: partValues,
+    parts: partValues, confirm: true, account: "th-1",
     resumeToken: "resume-token-1",
   });
   releaseResume();
@@ -931,5 +931,45 @@ for (const platform of ["x.com", "Threads"] as const) {
     expect(warning).toContain("discard your " + platform + " edits");
     await expect(page.locator("#draft")).toHaveValue(DRAFT);
     await expect(box).toHaveValue("Keep this " + TAGS);
+  });
+}
+
+for (const platform of ["LinkedIn","Threads"] as const) {
+  test(`${platform} saved drafts reopen on the same device without publishing`, async ({page, context}) => {
+    let published = 0;
+    await context.route("**/api/publish/**",route => {
+      published++;
+      return route.abort();
+    });
+    await mockAccounts(page, NONE_CONFIGURED);
+    await loadDraft(page,platform === "Threads" ? LONG_DRAFT : DRAFT);
+    await openTab(page,platform);
+    const box = page.locator(".variant-part textarea");
+    const save = page.getByRole("button",{name:"Save on this device"});
+    const original = await box.first().inputValue();
+    await box.first().fill("api_key=abcdefgh");
+    await expect(save).toBeDisabled();
+    await box.first().fill("My edit " + original);
+    const expected = await box.evaluateAll(items => items.map(item => (item as HTMLTextAreaElement).value));
+    if (platform === "Threads") expect(expected.length).toBeGreaterThan(1);
+    await save.click();
+    await expect(page.getByText(/Saved in this browser/)).toBeVisible();
+    const other = await context.newPage();
+    await other.goto(new URL("/studio",page.url()).href);
+    await other.getByText("Saved drafts (1)",{exact:true}).click();
+    await other.getByRole("button",{name:"Open draft"}).click();
+    await expect(other.getByRole("tab",{name:platform})).toHaveAttribute("aria-selected","true");
+    const restored = other.locator(".variant-part textarea");
+    await expect(restored).toHaveCount(expected.length);
+    for (let i=0;i<expected.length;i++) await expect(restored.nth(i)).toHaveValue(expected[i]);
+    await restored.first().fill("changed");
+    other.once("dialog",dialog => dialog.accept());
+    await other.getByRole("button",{name:"Open draft"}).click();
+    await expect(restored.first()).toHaveValue(expected[0]);
+    other.once("dialog",dialog => dialog.accept());
+    await other.getByRole("button",{name:"Delete",exact:true}).click();
+    await expect(page.locator(".saved-posts")).toHaveCount(0);
+    expect(published).toBe(0);
+    await other.close();
   });
 }

@@ -1427,3 +1427,24 @@ body:has(main.studio) > header nav > a[href="/studio"] {
 .studio fieldset > .row:has(button + button) {
   flex-wrap: wrap;
 }
+
+.saved-posts {
+  margin-top: 24px;
+  padding: 14px 18px;
+  background: #fffef9;
+  border: 1px solid #b9afa0;
+  border-radius: 14px;
+}
+.saved-posts > p { margin-top: 12px; }
+.saved-post {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 0 4px;
+  margin-top: 12px;
+  border-top: 1px solid #e4dfd4;
+}
+.saved-post > div { flex: 1 1 300px; min-width: 0; }
+.saved-post p { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.saved-post small { margin-left: 6px; }
