@@ -36,6 +36,8 @@ import PlatformMark from "./PlatformMark";
 import type { PreviewIdentity } from "./social-previews";
 import type { LinkedInDisplay, LinkedInStatus } from "./linkedin-connect";
 import LinkedInPublish from "./linkedin-publish";
+import type { XDisplay, XStatus } from "./x-connect";
+import XPublish from "./x-publish";
 
 const IDENTITY_KEY = "ping-preview-identity-v1";
 const RADAR_PREFILL_KEY = "ping-radar-prefill-v1";
@@ -159,6 +161,10 @@ export function Variants({
   linkedInStatus,
   linkedInError,
   onLinkedInRefresh,
+  xDisplay,
+  xStatus,
+  xError,
+  onXRefresh,
   accountsError,
   allowPublish,
   onAccountsChanged,
@@ -170,6 +176,10 @@ export function Variants({
   linkedInStatus: LinkedInStatus | null;
   linkedInError: boolean;
   onLinkedInRefresh: () => unknown;
+  xDisplay: XDisplay | null;
+  xStatus: XStatus | null;
+  xError: boolean;
+  onXRefresh: () => unknown;
   accountsError: boolean;
   allowPublish: boolean;
   onAccountsChanged: () => unknown;
@@ -258,12 +268,15 @@ export function Variants({
 
   const socialId = SOCIAL_ID[tab];
   const platformLabel = PLATFORM_LABEL[socialId];
-  // LinkedIn uses its own connection card and LinkedInPublish component below,
-  // so the legacy generic LinkedIn session is ignored here. x.com and Threads
-  // keep using the generic connection and publish flow.
+  // LinkedIn and x.com use their own connection cards and publish components
+  // below, so the legacy generic sessions for those platforms are ignored here.
+  // Threads keeps using the generic connection and publish flow.
   const legacyLinkedIn = tab === "LinkedIn";
-  const connected = legacyLinkedIn ? null : (accounts?.[socialId]?.account ?? null);
-  const configured = legacyLinkedIn ? false : (accounts?.[socialId]?.configured ?? false);
+  const legacyX = tab === "X" || tab === "X thread";
+  const connected =
+    legacyLinkedIn || legacyX ? null : (accounts?.[socialId]?.account ?? null);
+  const configured =
+    legacyLinkedIn || legacyX ? false : (accounts?.[socialId]?.configured ?? false);
   const savedTabResult = results[tab];
 
   const identity: PreviewIdentity = {
@@ -278,12 +291,21 @@ export function Variants({
       connected?.headline ||
       (tab === "LinkedIn" ? "Your headline" : ""),
   };
-  const previewIdentity = tab === "LinkedIn" && linkedInDisplay ? {
-    ...identity,
-    name: linkedInDisplay.name,
-    avatar: linkedInDisplay.avatar || "",
-    headline: linkedInDisplay.headline || "Your headline",
-  } : identity;
+  const previewIdentity =
+    tab === "LinkedIn" && linkedInDisplay
+      ? {
+          ...identity,
+          name: linkedInDisplay.name,
+          avatar: linkedInDisplay.avatar || "",
+          headline: linkedInDisplay.headline || "Your headline",
+        }
+      : legacyX && xDisplay
+        ? {
+            ...identity,
+            name: xDisplay.name,
+            handle: xDisplay.handle,
+          }
+        : identity;
   const previewAvatar = (previewIdentity.avatar || "").trim();
   const previewAuthor: PreviewAuthor = {
     name: previewIdentity.name,
@@ -625,8 +647,10 @@ export function Variants({
   }
 
   const activeStatus = status[tab];
-  const canPublishNow = allowPublish && !legacyLinkedIn && !!connected && !blocked;
+  const canPublishNow =
+    allowPublish && !legacyLinkedIn && !legacyX && !!connected && !blocked;
   const linkedInText = parts[0] ?? "";
+  const xText = parts[0] ?? "";
 
   return (
     <div className="variants">
@@ -657,7 +681,13 @@ export function Variants({
           platform={tab === "LinkedIn" ? "linkedin" : tab === "Threads" ? "threads" : "x"}
           posts={parts}
           author={previewAuthor}
-          connected={!!(connected || (tab === "LinkedIn" && linkedInDisplay)) && allowPublish}
+          connected={
+            !!(
+              connected ||
+              (tab === "LinkedIn" && linkedInDisplay) ||
+              (legacyX && xDisplay)
+            ) && allowPublish
+          }
         />
       </div>
       {tab === "LinkedIn" && allowPublish && !blocked && parts.length === 1 && (
@@ -667,6 +697,15 @@ export function Variants({
           status={linkedInStatus}
           statusError={linkedInError}
           onRefresh={onLinkedInRefresh}
+        />
+      )}
+      {tab === "X" && allowPublish && !blocked && parts.length === 1 && (
+        <XPublish
+          key={xText}
+          text={xText}
+          status={xStatus}
+          statusError={xError}
+          onRefresh={onXRefresh}
         />
       )}
       {toolsSlot && createPortal(
@@ -839,9 +878,9 @@ export function Variants({
 
           {isChain && (
             <p className="variant-hint">
-              {tab === "X thread" ? "x.com's" : "Threads'"} composer opens with
-              part 1 only. Paste each later part as a connected reply there, or
-              publish the whole chain here.
+              {tab === "X thread"
+                ? "x.com's composer opens with part 1 only. Paste each later part as a connected reply there. Direct posting here sends a single x.com post, so turn off splitting to post one post."
+                : "Threads' composer opens with part 1 only. Paste each later part as a connected reply there, or publish the whole chain here."}
             </p>
           )}
 
@@ -870,7 +909,7 @@ export function Variants({
               Sample drafts stay in the sample. Leave the sample to publish
               directly from here; copy or open a composer in the meantime.
             </p>
-          ) : tab === "LinkedIn" ? null : accounts === null ? (
+          ) : tab === "LinkedIn" || legacyX ? null : accounts === null ? (
             <p className="variant-hint">
               {accountsError
                 ? "Could not check social connections. Reload the page to try again."

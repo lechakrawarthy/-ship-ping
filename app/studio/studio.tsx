@@ -8,6 +8,7 @@ import LinkedInConnect, {
   type LinkedInDisplay,
   type LinkedInStatus,
 } from "./linkedin-connect";
+import XConnect, { type XDisplay, type XStatus } from "./x-connect";
 import type {
   AccountsResponse,
   SocialPlatform,
@@ -165,6 +166,27 @@ export default function Studio({
       setLinkedInError(true);
     }
   }
+  const [xStatus, setXStatus] = useState<XStatus | null>(null);
+  const [xError, setXError] = useState(false);
+  const xHandle = (xStatus?.name || "").replace(/^@+/, "").trim();
+  const xDisplay: XDisplay | null =
+    !demo && xStatus?.connected && xHandle
+      ? { name: xHandle, handle: xHandle }
+      : null;
+  async function loadXStatus() {
+    if (demo) return;
+    try {
+      const res = await fetch("/api/auth/x/status", { cache: "no-store" });
+      if (!res.ok) throw Error("Could not read x.com status.");
+      const data = (await res.json()) as XStatus;
+      if (!data || typeof data !== "object")
+        throw Error("Unexpected x.com status response.");
+      setXStatus(data);
+      setXError(false);
+    } catch {
+      setXError(true);
+    }
+  }
   async function disconnectSocial(platform: SocialPlatform) {
     if (disconnecting) return;
     setDisconnecting(platform);
@@ -190,7 +212,7 @@ export default function Studio({
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      await Promise.all([loadAccounts(), loadLinkedInStatus()]);
+      await Promise.all([loadAccounts(), loadLinkedInStatus(), loadXStatus()]);
       if (cancelled) return;
       try {
         const params = new URLSearchParams(window.location.search);
@@ -228,7 +250,7 @@ export default function Studio({
   useEffect(() => {
     if (!demo)
       try {
-        const saved = JSON.parse(localStorage.getItem("ping-v1") || "null");
+        const saved = JSON.parse(sessionStorage.getItem("ping-v1") || "null");
         if (saved) {
           write(saved.note);
           edit(saved.draft);
@@ -246,7 +268,7 @@ export default function Studio({
   useEffect(() => {
     if (ready && !demo)
       try {
-        localStorage.setItem(
+        sessionStorage.setItem(
           "ping-v1",
           JSON.stringify({
             note,
@@ -419,6 +441,27 @@ export default function Studio({
         busyPlatform={disconnecting}
         onDisconnect={disconnectSocial}
         onDismissNotice={() => setSocialNotice(null)}
+        xCard={
+          !demo ? (
+            <XConnect
+              status={xStatus}
+              statusError={xError}
+              onRefresh={loadXStatus}
+              onDisconnect={() => setSocialNotice(null)}
+              onDisconnected={() =>
+                setSocialNotice({
+                  kind: "ok",
+                  text: "x.com disconnected on this browser.",
+                })
+              }
+            />
+          ) : (
+            <div className="social-card" data-platform="x">
+              <strong>x.com</strong>
+              <p>Sample account</p>
+            </div>
+          )
+        }
         linkedinCard={
           !demo ? (
             <LinkedInConnect
@@ -596,6 +639,10 @@ export default function Studio({
             linkedInStatus={linkedInStatus}
             linkedInError={linkedInError}
             onLinkedInRefresh={loadLinkedInStatus}
+            xDisplay={xDisplay}
+            xStatus={xStatus}
+            xError={xError}
+            onXRefresh={loadXStatus}
             allowPublish={!demo}
             onAccountsChanged={() => loadAccounts(true)}
             markdown={<>

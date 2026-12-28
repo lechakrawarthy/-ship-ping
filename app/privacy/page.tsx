@@ -92,11 +92,29 @@ export default function PrivacyPage() {
           site does not keep a copy of the published post on its servers.
         </p>
         <p>
-          If the operator configures x.com or Threads connections, those use the
+          <strong>x.com connection.</strong> Connecting x.com redirects you to
+          x.com to authorize the <code>tweet.read</code>, <code>tweet.write</code>{" "}
+          and <code>users.read</code> scopes using OAuth 2.0 with PKCE. x.com
+          returns an authorization code to this site, which exchanges it for an
+          access token and reads your x.com user ID and username. That
+          information and the token are stored only in an encrypted{" "}
+          <code>x_session</code> cookie on this site, encrypted with AES-256-GCM
+          using <code>SOCIAL_TOKEN_KEY</code> and set <code>HttpOnly</code>,{" "}
+          <code>SameSite=Lax</code>, and <code>Secure</code> over HTTPS, until
+          the x.com token expires or you disconnect. A short-lived{" "}
+          <code>x_state</code> cookie (10 minutes) protects the sign-in
+          handshake, and <code>x_last</code> (10 minutes) prevents sending the
+          same post twice. When direct posting is enabled for your handle and you
+          press <em>Post to x.com</em> and confirm, the site sends your final text
+          and the access token to x.com. x.com&rsquo;s own privacy policy
+          governs x.com&rsquo;s processing of that post.
+        </p>
+        <p>
+          If the operator configures the generic Threads connection, it uses the
           same encrypted <code>HttpOnly</code> cookie approach (for example{" "}
-          <code>ping_x</code> and <code>ping_threads</code>, valid for up to 60
-          days, plus short-lived OAuth sign-in cookies). They are not configured
-          unless the operator sets their credentials.
+          <code>ping_threads</code>, valid for up to 60 days, plus short-lived
+          OAuth sign-in cookies). It is not configured unless the operator sets
+          its credentials.
         </p>
         <p>
           A signed <code>ping_sid</code> cookie (random browser identifier, valid
@@ -108,14 +126,22 @@ export default function PrivacyPage() {
       <section>
         <h2>Stored in your browser</h2>
         <p>
-          The Studio, previews, Ping Radar and prefill handoff keep data in this
-          browser&rsquo;s <code>localStorage</code> for this site:
+          The Studio keeps your working draft in this browser&rsquo;s{" "}
+          <code>sessionStorage</code> for this site so it survives the sign-in
+          redirect and a reload in the same tab; it is cleared when the tab or
+          browser session ends:
         </p>
         <ul>
           <li>
             <code>ping-v1</code>: your note, draft, event-tag setting, repository
             name, selected commits, loaded changes, and previous draft version.
           </li>
+        </ul>
+        <p>
+          The Studio previews, Ping Radar and prefill handoff keep data in this
+          browser&rsquo;s <code>localStorage</code> for this site:
+        </p>
+        <ul>
           <li>
             <code>ping-preview-identity-v1</code>: optional preview name, handle,
             headline and avatar URL.
@@ -142,12 +168,15 @@ export default function PrivacyPage() {
       <section>
         <h2>Disconnect and deletion</h2>
         <p>
-          Use <em>Disconnect LinkedIn</em> in the Studio&rsquo;s Social accounts
-          panel to clear the <code>li_session</code> cookie on this browser. That
-          disconnects the site locally but does not revoke the app&rsquo;s access
-          at LinkedIn; manage that in your LinkedIn account&rsquo;s permitted
-          services settings. To remove drafts, preview details and Radar entries
-          from this device, clear this site&rsquo;s data in your browser.
+          Use <em>Disconnect LinkedIn</em> or <em>Disconnect x.com</em> in the
+          Studio&rsquo;s Social accounts panel to clear the <code>li_session</code>{" "}
+          or <code>x_session</code> cookie on this browser. Disconnecting x.com
+          also asks x.com to revoke the access token; disconnecting LinkedIn
+          clears the cookie locally but does not revoke the app&rsquo;s access at
+          LinkedIn, which you can manage in your LinkedIn account&rsquo;s
+          permitted services settings. To remove drafts, preview details and
+          Radar entries from this device, clear this site&rsquo;s data in your
+          browser.
         </p>
         <p>
           For other privacy or deletion requests, contact{" "}

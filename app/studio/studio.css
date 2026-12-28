@@ -1280,15 +1280,18 @@
   }
 }
 
-.linkedin-publish {
+.linkedin-publish,
+.x-publish {
   margin-top: 16px;
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
-.linkedin-publish .variant-actions {
+.linkedin-publish .variant-actions,
+.x-publish .variant-actions {
   margin: 0;
 }
-.linkedin-publish .publish-result {
+.linkedin-publish .publish-result,
+.x-publish .publish-result {
   margin: 0;
 }

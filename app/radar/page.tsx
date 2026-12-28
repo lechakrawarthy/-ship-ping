@@ -25,7 +25,7 @@ export default function Dashboard() {
     try {
       const saved = JSON.parse(localStorage.getItem(store) || "[]");
       if (Array.isArray(saved)) list(saved);
-      const studio = JSON.parse(localStorage.getItem("ping-v1") || "{}");
+      const studio = JSON.parse(sessionStorage.getItem("ping-v1") || "{}");
       if (studio.repo) change(studio.repo);
       const params = new URLSearchParams(location.search);
       if (params.get("draft") === "1")

@@ -30,6 +30,7 @@ export function SocialPanel({
   busyPlatform,
   onDisconnect,
   onDismissNotice,
+  xCard,
   linkedinCard,
 }: {
   accounts: AccountsResponse["accounts"] | null;
@@ -38,6 +39,7 @@ export function SocialPanel({
   busyPlatform: SocialPlatform | null;
   onDisconnect: (platform: SocialPlatform) => void | Promise<void>;
   onDismissNotice: () => void;
+  xCard: ReactNode;
   linkedinCard: ReactNode;
 }) {
   return (
@@ -73,6 +75,7 @@ export function SocialPanel({
 
       <div className="social-grid">
         {ORDER.map((id) => {
+          if (id === "x") return <Fragment key={id}>{xCard}</Fragment>;
           if (id === "linkedin") return <Fragment key={id}>{linkedinCard}</Fragment>;
           const label = LABELS[id];
           const status = accounts?.[id];
